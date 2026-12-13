@@ -9,7 +9,7 @@ final class Microphone: @unchecked Sendable {
     typealias BufferHandler = @Sendable (AVAudioPCMBuffer) -> Void
     typealias LevelHandler = @Sendable (Float) -> Void
 
-    var onConfigurationChange: (@Sendable () -> Void)?
+    var onConfigurationChange: (@Sendable ((any Error)?) -> Void)?
 
     private let engine = AVAudioEngine()
     private let recordingLock = NSLock()
@@ -27,9 +27,10 @@ final class Microphone: @unchecked Sendable {
     }
 
     func start(onBuffer: @escaping BufferHandler, onLevel: @escaping LevelHandler) throws {
-        guard engine.inputNode.outputFormat(forBus: 0).channelCount > 0 else { throw MicrophoneUnavailableError() }
+        stop()
+        guard let format = usableInputFormat else { throw MicrophoneUnavailableError() }
         handlers = (onBuffer, onLevel)
-        installTap()
+        installTap(format: format)
         isRunning = true
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
@@ -71,17 +72,27 @@ final class Microphone: @unchecked Sendable {
             commonFormat: .pcmFormatFloat32,
             interleaved: false
         )
-        recordingLock.withLock { recordingFile = file }
+        recordingLock.withLock {
+            recordingFile?.close()
+            recordingFile = file
+        }
     }
 
     func stopRecording() {
-        recordingLock.withLock { recordingFile = nil }
+        recordingLock.withLock {
+            recordingFile?.close()
+            recordingFile = nil
+        }
     }
 
-    private func installTap() {
+    private var usableInputFormat: AVAudioFormat? {
+        let format = engine.inputNode.outputFormat(forBus: 0)
+        return format.channelCount > 0 && format.sampleRate > 0 ? format : nil
+    }
+
+    private func installTap(format: AVAudioFormat) {
         guard let handlers else { return }
-        let input = engine.inputNode
-        input.installTap(onBus: 0, bufferSize: 4096, format: input.outputFormat(forBus: 0)) { [weak self] buffer, _ in
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
             handlers.level(Self.rms(of: buffer))
             handlers.buffer(buffer)
             self?.record(buffer)
@@ -91,9 +102,17 @@ final class Microphone: @unchecked Sendable {
     private func restartAfterConfigurationChange() {
         guard isRunning else { return }
         engine.inputNode.removeTap(onBus: 0)
-        installTap()
-        try? engine.start()
-        onConfigurationChange?()
+        guard let format = usableInputFormat else {
+            onConfigurationChange?(MicrophoneUnavailableError())
+            return
+        }
+        installTap(format: format)
+        do {
+            try engine.start()
+            onConfigurationChange?(nil)
+        } catch {
+            onConfigurationChange?(error)
+        }
     }
 
     private func record(_ buffer: AVAudioPCMBuffer) {

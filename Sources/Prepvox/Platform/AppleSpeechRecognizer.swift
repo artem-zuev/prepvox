@@ -11,12 +11,12 @@ struct SpeechRecognitionError: LocalizedError {
 }
 
 @MainActor final class AppleSpeechRecognizer: RecognizerControl {
+    private(set) var failure: (any Error)?
     private let locale: Locale
     private let feed = AnalyzerFeed()
     private var supportedLocale: Locale?
     private var analyzer: SpeechAnalyzer?
     private var resultsTask: Task<Void, Never>?
-    private var events: AsyncStream<ListenerEvent>.Continuation?
 
     init(locale: Locale) {
         self.locale = locale
@@ -38,6 +38,7 @@ struct SpeechRecognitionError: LocalizedError {
     }
 
     func start() async throws -> AsyncStream<ListenerEvent> {
+        await stop()
         guard let supportedLocale else { throw SpeechRecognitionError("Speech recognizer is not prepared") }
         let transcriber = Self.makeTranscriber(locale: supportedLocale)
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
@@ -47,17 +48,28 @@ struct SpeechRecognitionError: LocalizedError {
         let (input, inputContinuation) = AsyncStream<AnalyzerInput>.makeStream()
         let (output, outputContinuation) = AsyncStream<ListenerEvent>.makeStream()
         feed.open(format: format, continuation: inputContinuation)
+        failure = nil
         self.analyzer = analyzer
-        events = outputContinuation
-        resultsTask = Task {
+        resultsTask = Task { [weak self] in
             do {
                 for try await result in transcriber.results {
                     outputContinuation.yield(Self.event(for: result))
                 }
-            } catch {}
+            } catch {
+                self?.failure = error
+            }
             outputContinuation.finish()
         }
-        try await analyzer.start(inputSequence: input)
+        do {
+            try await analyzer.start(inputSequence: input)
+        } catch {
+            self.analyzer = nil
+            resultsTask?.cancel()
+            resultsTask = nil
+            feed.close()
+            await analyzer.cancelAndFinishNow()
+            throw error
+        }
         return output
     }
 
@@ -75,13 +87,17 @@ struct SpeechRecognitionError: LocalizedError {
     }
 
     func stop() async {
+        let analyzer = self.analyzer
+        let resultsTask = self.resultsTask
+        self.analyzer = nil
+        self.resultsTask = nil
         feed.close()
-        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
-        analyzer = nil
-        resultsTask?.cancel()
-        resultsTask = nil
-        events?.finish()
-        events = nil
+        do {
+            try await analyzer?.finalizeAndFinishThroughEndOfInput()
+        } catch {
+            await analyzer?.cancelAndFinishNow()
+        }
+        await resultsTask?.value
     }
 
     private static func makeTranscriber(locale: Locale) -> SpeechTranscriber {

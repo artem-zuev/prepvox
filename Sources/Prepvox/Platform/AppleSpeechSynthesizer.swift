@@ -19,6 +19,7 @@ import PrepvoxCore
     }
 
     func enqueue(_ phrase: String) {
+        guard !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let utterance = AVSpeechUtterance(string: phrase)
         utterance.voice = voice
         pending[ObjectIdentifier(utterance)] = (utterance, nextIndex)
@@ -34,7 +35,6 @@ import PrepvoxCore
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
         pending.removeAll()
-        nextIndex = 0
         resumeFinishWaiters()
     }
 
@@ -74,6 +74,7 @@ import PrepvoxCore
         let exact = voices.filter { $0.language == language }
         let prefix = String(language.prefix { $0 != "-" }) + "-"
         let candidates = exact.isEmpty ? voices.filter { $0.language.hasPrefix(prefix) } : exact
-        return candidates.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: language)
+        return candidates.filter { $0.quality != .default }.max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: language)
     }
 }

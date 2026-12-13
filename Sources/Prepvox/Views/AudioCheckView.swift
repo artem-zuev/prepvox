@@ -41,7 +41,12 @@ final class AudioCheckModel {
                 return
             }
             Task { [weak self] in
-                for await event in events { self?.handle(event) }
+                for await event in events {
+                    guard let self, self.recognizer === recognizer else { return }
+                    self.handle(event)
+                }
+                guard let self, self.recognizer === recognizer, let failure = recognizer.failure else { return }
+                errorMessage = "Speech recognition stopped: \(failure.localizedDescription)"
             }
             recognizer.setListening(true)
             startedAt = ProcessInfo.processInfo.systemUptime
