@@ -22,11 +22,13 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func set(_ value: String?, for account: String) {
-        SecItemDelete(query(account) as CFDictionary)
-        guard let value, !value.isEmpty else { return }
+    @discardableResult
+    static func set(_ value: String?, for account: String) -> Bool {
+        let deleted = SecItemDelete(query(account) as CFDictionary)
+        guard deleted == errSecSuccess || deleted == errSecItemNotFound else { return false }
+        guard let value, !value.isEmpty else { return true }
         var attributes = query(account)
         attributes[kSecValueData as String] = Data(value.utf8)
-        SecItemAdd(attributes as CFDictionary, nil)
+        return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
     }
 }
