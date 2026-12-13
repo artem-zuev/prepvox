@@ -543,4 +543,25 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.state == .listening)
         #expect(controller.liveAnswer == "Hi")
     }
+
+    @Test func commitResendsWhenFinalChangedText() async throws {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.partial("I am Al"))
+        controller.handle(.voiceStopped(at: 11))
+        time = 12.0
+        controller.tick()
+        let speculative = try #require(llm.calls.first)
+        #expect(speculative.messages.last?.content.hasPrefix("I am Al\n\n") == true)
+        await settle()
+        controller.handle(.final("I am Alex", words: []))
+        time = 14.1
+        controller.tick()
+        await settle()
+        #expect(speculative.isCancelled)
+        #expect(llm.calls.count == 2)
+        #expect(recognizer.commits == 1)
+        #expect(llm.calls.last?.messages.last?.content.hasPrefix("I am Alex\n\n") == true)
+        #expect(controller.state == .thinking)
+    }
 }

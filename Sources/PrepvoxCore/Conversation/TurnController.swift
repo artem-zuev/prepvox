@@ -114,6 +114,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         let silence = now() - lastVoiceStoppedAt
         if silence >= silenceToPrefetch, !prefetchStarted {
             prefetchStarted = true
+            recognizer.commitSegment()
             sendAnswer()
         }
         if silence >= silenceToCommit { commit() }
@@ -154,7 +155,6 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     }
 
     private func sendAnswer() {
-        recognizer.commitSegment()
         let text = liveAnswer
         let note = clock.note(elapsed: now())
         send(Request(text: text, note: note, messages: history.messages(withCandidate: text, note: note)))
@@ -220,7 +220,11 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     }
 
     private func commit() {
-        if request == nil { sendAnswer() }
+        if request == nil { recognizer.commitSegment() }
+        if request?.text != liveAnswer {
+            cancelRequest()
+            sendAnswer()
+        }
         recognizer.setListening(false)
         committedAt = now()
         play()
