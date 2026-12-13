@@ -100,10 +100,12 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
             lastVoiceStoppedAt = at
         case .partial(let text):
             partial = text
+            updateCandidateTurn()
         case .final(let text, let newWords):
             finals.append(text)
             words += newWords
             partial = ""
+            updateCandidateTurn()
         }
     }
 
@@ -135,7 +137,16 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         beginListening()
     }
 
-    public func endInterview() {}
+    public func endInterview() {
+        guard state != .finished else { return }
+        cancelRequest()
+        speech.stop()
+        recognizer.setListening(false)
+        if let interviewerTurn { closeInterrupted(interviewerTurn) }
+        if candidateTurn == nil, !liveAnswer.isEmpty { recordCandidateTurn(at: now()) }
+        state = .finished
+    }
+
     public func retry() {
         guard case .paused = state, let request else { return }
         send(Request(text: request.text, note: request.note, messages: request.messages))
@@ -278,6 +289,12 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
                           startedAt: answerStartedAt ?? time, endedAt: lastVoiceStoppedAt ?? time,
                           interrupted: false, audioFile: nil, words: words,
                           timings: TurnTimings(lastVoiceAt: lastVoiceStoppedAt, finalTextAt: committedAt, firstTokenAt: nil, firstAudioAt: nil)))
+    }
+
+    private func updateCandidateTurn() {
+        guard let candidateTurn else { return }
+        turns[candidateTurn].text = liveAnswer
+        turns[candidateTurn].words = words
     }
 
     private func closeInterrupted(_ turn: Int) {

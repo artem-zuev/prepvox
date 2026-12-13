@@ -388,4 +388,105 @@ private final class FakeLLM: InterviewerLLM {
         #expect(llm.calls.count == 2)
         #expect(recognizer.commits == 2)
     }
+
+    @Test func lateFinalAttachesToPreviousCandidateTurn() async throws {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.final("I work with Java", words: []))
+        controller.handle(.partial("and Kaf"))
+        controller.handle(.voiceStopped(at: 11))
+        time = 11.5
+        controller.candidateFinished()
+        let call = try #require(llm.calls.last)
+        #expect(call.messages.last?.content.hasPrefix("I work with Java and Kaf\n\n") == true)
+        call.yield("Why Kafka? ")
+        await settle()
+        speech.startPhrase(3)
+        let history = controller.history
+        #expect(controller.turns[1].text == "I work with Java and Kaf")
+        let word = TimedWord(text: "Kafka", start: 1.2, end: 1.6, confidence: 0.8)
+        controller.handle(.final("and Kafka", words: [word]))
+        #expect(controller.turns[1].text == "I work with Java and Kafka")
+        #expect(controller.turns[1].words == [word])
+        #expect(controller.history == history)
+        #expect(controller.turns.count == 3)
+    }
+
+    @Test func endInterviewStopsEverything() async throws {
+        let (controller, call) = try await committedController()
+        call.yield("Tell me more. About Kafka. ")
+        await settle()
+        speech.startPhrase(3)
+        time = 15
+        controller.endInterview()
+        await settle()
+        #expect(speech.stops == 1)
+        #expect(call.isCancelled)
+        #expect(recognizer.listening.last == false)
+        #expect(controller.state == .finished)
+        #expect(controller.turns.last?.text == "Tell me more.")
+        #expect(controller.turns.last?.interrupted == true)
+        let turns = controller.turns
+        let history = controller.history
+        let listening = recognizer.listening
+        controller.handle(.voiceStarted(at: 16))
+        controller.handle(.final("Hello?", words: []))
+        controller.handle(.voiceStopped(at: 17))
+        time = 30
+        controller.tick()
+        controller.candidateFinished()
+        controller.interrupt()
+        controller.retry()
+        speech.startPhrase(4)
+        await finishSpeech()
+        #expect(controller.state == .finished)
+        #expect(controller.turns == turns)
+        #expect(controller.history == history)
+        #expect(recognizer.listening == listening)
+        #expect(llm.calls.count == 1)
+        #expect(speech.stops == 1)
+    }
+
+    @Test func endInterviewRecordsPendingAnswer() async {
+        let controller = await listeningController()
+        say("I would use a queue", from: 10, to: 12, controller)
+        time = 12.3
+        controller.endInterview()
+        #expect(controller.state == .finished)
+        #expect(controller.turns.map(\.speaker) == [.interviewer, .candidate])
+        #expect(controller.turns.last?.text == "I would use a queue")
+        #expect(controller.turns.last?.startedAt == 10)
+        #expect(controller.turns.last?.endedAt == 12)
+        #expect(controller.history == ConversationHistory(openingLine: opening))
+    }
+
+    @Test func globalPhraseIndexAcrossReplies() async throws {
+        let (controller, first) = try await committedController()
+        first.yield("A one. A two. A three.")
+        first.finish()
+        await settle()
+        #expect(Array(speech.enqueued.dropFirst(3)) == ["A one.", "A two.", "A three."])
+        speech.startPhrase(3)
+        await finishSpeech()
+        #expect(controller.state == .listening)
+
+        say("Second answer", from: 20, to: 21, controller)
+        time = 21.5
+        controller.candidateFinished()
+        let second = try #require(llm.calls.last)
+        second.yield("B one. B two. ")
+        await settle()
+        #expect(Array(speech.enqueued.dropFirst(6)) == ["B one.", "B two."])
+        speech.startPhrase(5)
+        #expect(controller.currentPhrase == "A one.")
+        #expect(controller.turns.count == 3)
+        speech.startPhrase(6)
+        #expect(controller.currentPhrase == "B one.")
+        #expect(controller.turns.count == 5)
+        #expect(controller.turns[3].text == "Second answer")
+        speech.startPhrase(7)
+        #expect(controller.currentPhrase == "B two.")
+        controller.interrupt()
+        #expect(controller.history.messages.last == Message(role: .assistant, content: "B one. B two. [interrupted by the candidate]"))
+    }
 }
