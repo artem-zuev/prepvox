@@ -1,88 +1,314 @@
 import SwiftUI
 import PrepvoxCore
 
+private enum SettingsPane: String, CaseIterable, Identifiable {
+    case language, interview, conversation, prompt, audio, claude, elevenLabs
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .language: "Language"
+        case .interview: "Interview"
+        case .conversation: "Conversation"
+        case .prompt: "Prompt"
+        case .audio: "Audio"
+        case .claude: "Claude"
+        case .elevenLabs: "ElevenLabs"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .language: "globe"
+        case .interview: "person.2.wave.2"
+        case .conversation: "bubble.left.and.bubble.right"
+        case .prompt: "text.quote"
+        case .audio: "waveform"
+        case .claude: "sparkles"
+        case .elevenLabs: "speaker.wave.3"
+        }
+    }
+}
+
 struct SettingsView: View {
+    @State private var selection = SettingsPane.language
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                Section("General") { row(.language) }
+                Section("Interview") {
+                    row(.interview)
+                    row(.conversation)
+                    row(.prompt)
+                }
+                Section("Audio") { row(.audio) }
+                Section("Services") {
+                    row(.claude)
+                    row(.elevenLabs)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+        } detail: {
+            detail
+                .navigationTitle(selection.title)
+        }
+        .frame(minWidth: 820, minHeight: 560)
+    }
+
+    private func row(_ pane: SettingsPane) -> some View {
+        Label(pane.title, systemImage: pane.systemImage).tag(pane)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch selection {
+        case .language: LanguagePane()
+        case .interview: InterviewPane()
+        case .conversation: ConversationPane()
+        case .prompt: PromptPane()
+        case .audio: AudioPane()
+        case .claude: ClaudePane()
+        case .elevenLabs: ElevenLabsPane()
+        }
+    }
+}
+
+private struct LanguagePane: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
         @Bindable var appState = appState
-        TabView {
-            KeysSettingsTab()
-                .tabItem { Label("Keys", systemImage: "key") }
-            Form {
-                Picker("Plan & feedback", selection: $appState.settings.planModel) {
-                    ForEach(Self.models, id: \.self) { Text($0).tag($0) }
-                }
-                Picker("Interview", selection: $appState.settings.interviewModel) {
-                    ForEach(Self.models, id: \.self) { Text($0).tag($0) }
-                }
-            }
-            .formStyle(.grouped)
-            .tabItem { Label("Models", systemImage: "cpu") }
-            Form {
-                Picker("Interview language", selection: $appState.settings.interviewLanguage) {
-                    ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
-                }
-                Picker("Native language", selection: $appState.settings.nativeLanguage) {
-                    ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
-                }
-                Stepper("Duration: \(appState.settings.durationMinutes) min", value: $appState.settings.durationMinutes, in: 10...90, step: 5)
-                VStack(alignment: .leading) {
-                    Text("Silence before the turn ends: \(appState.settings.silenceToCommit.formatted(.number.precision(.fractionLength(1)))) s")
-                    Slider(value: $appState.settings.silenceToCommit, in: 1.5...5.0, step: 0.5)
-                }
-                VStack(alignment: .leading) {
-                    Text("Microphone sensitivity")
-                    Slider(value: $appState.settings.vadSensitivity, in: 0...1)
-                }
-                Toggle("Show translation", isOn: $appState.settings.showTranslation)
-            }
-            .formStyle(.grouped)
-            .tabItem { Label("Conversation", systemImage: "bubble.left.and.bubble.right") }
-            VStack(alignment: .leading) {
-                TextEditor(text: $appState.settings.interviewerPrompt)
-                    .font(.body.monospaced())
-                Button("Reset to default") {
-                    appState.settings.interviewerPrompt = Prompts.defaultInterviewer
-                }
-            }
-            .padding()
-            .tabItem { Label("Prompt", systemImage: "text.alignleft") }
-            AudioCheckView()
-                .tabItem { Label("Audio check", systemImage: "waveform") }
-        }
-        .frame(width: 560, height: 480)
-    }
-
-    private static let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-}
-
-private struct KeysSettingsTab: View {
-    var body: some View {
         Form {
-            KeyField(title: "Anthropic API key", account: Keychain.anthropicAccount) { await KeyValidator().checkAnthropic($0) }
-            KeyField(title: "ElevenLabs API key (optional)", account: Keychain.elevenLabsAccount) { await KeyValidator().checkElevenLabs($0) }
+            Section {
+                SettingsRow("App language", subtitle: "Restart Prepvox to apply the change.", systemImage: "globe") {
+                    Picker("App language", selection: $appState.settings.appLanguage) {
+                        ForEach(AppLanguage.allCases, id: \.self) { language in
+                            switch language {
+                            case .system: Text("System").tag(language)
+                            case .english: Text("English").tag(language)
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+            } header: {
+                Text("Language")
+            }
         }
         .formStyle(.grouped)
     }
 }
 
-private struct KeyField: View {
+private struct InterviewPane: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var appState = appState
+        Form {
+            Section {
+                SettingsRow("Interview language", subtitle: "The language you practice in", systemImage: "text.bubble") {
+                    Picker("Interview language", selection: $appState.settings.interviewLanguage) {
+                        ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+                SettingsRow("Native language", subtitle: "Used for translations and feedback explanations", systemImage: "character.book.closed") {
+                    Picker("Native language", selection: $appState.settings.nativeLanguage) {
+                        ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+            } header: {
+                Text("Languages")
+            }
+            Section {
+                SettingsRow("Interview length", subtitle: "Default for new interviews", systemImage: "clock") {
+                    Stepper("\(appState.settings.durationMinutes) min", value: $appState.settings.durationMinutes, in: 10...90, step: 5)
+                }
+                SettingsRow("Show translation", subtitle: "Show the transcript in both languages", systemImage: "translate") {
+                    Toggle("Show translation", isOn: $appState.settings.showTranslation)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+            } header: {
+                Text("Defaults")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct ConversationPane: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var appState = appState
+        Form {
+            Section {
+                SettingsRow("Silence before your answer ends", subtitle: "How long the interviewer waits after you stop speaking", systemImage: "hourglass") {
+                    HStack {
+                        Slider(value: $appState.settings.silenceToCommit, in: 1.5...5.0, step: 0.5)
+                            .frame(width: 180)
+                        Text("\(appState.settings.silenceToCommit.formatted(.number.precision(.fractionLength(1)))) s")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Turn taking")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct PromptPane: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var appState = appState
+        Form {
+            Section {
+                TextEditor(text: $appState.settings.interviewerPrompt)
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 280)
+                HStack {
+                    Spacer()
+                    Button("Reset to default") {
+                        appState.settings.interviewerPrompt = Prompts.defaultInterviewer
+                    }
+                }
+            } header: {
+                Text("Interviewer prompt")
+            } footer: {
+                Text("Describes how Claude conducts the interview.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AudioPane: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var appState = appState
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    SettingsRow("Microphone sensitivity", subtitle: "Higher picks up quieter speech", systemImage: "mic") {
+                        Slider(value: $appState.settings.vadSensitivity, in: 0...1)
+                            .frame(width: 180)
+                    }
+                } header: {
+                    Text("Microphone")
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(height: 130)
+            AudioCheckView()
+        }
+    }
+}
+
+private struct ClaudePane: View {
+    @Environment(AppState.self) private var appState
+
+    private static let models: [(id: String, name: String)] = [
+        ("claude-opus-5-5", "Claude Opus 5.5"),
+        ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+        ("claude-haiku-5-5", "Claude Haiku 5.5")
+    ]
+
+    var body: some View {
+        @Bindable var appState = appState
+        Form {
+            Section {
+                KeyRow(title: "Anthropic API key", placeholder: "sk-ant-…", account: Keychain.anthropicAccount) {
+                    await KeyValidator().checkAnthropic($0)
+                }
+            } header: {
+                Text("API key")
+            } footer: {
+                Link("Get a key at console.anthropic.com", destination: URL(string: "https://console.anthropic.com")!)
+            }
+            Section {
+                SettingsRow("Plan & feedback", subtitle: "Builds the plan and the final report", systemImage: "doc.text.magnifyingglass") {
+                    modelPicker("Plan & feedback", selection: $appState.settings.planModel)
+                }
+                SettingsRow("Interview", subtitle: "Talks with you live — faster models feel more natural", systemImage: "waveform.and.mic") {
+                    modelPicker("Interview", selection: $appState.settings.interviewModel)
+                }
+            } header: {
+                Text("Models")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func modelPicker(_ title: LocalizedStringKey, selection: Binding<String>) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(Self.models, id: \.id) { Text($0.name).tag($0.id) }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+}
+
+private struct ElevenLabsPane: View {
+    var body: some View {
+        Form {
+            Section {
+                KeyRow(title: "ElevenLabs API key", placeholder: "Your ElevenLabs key", account: Keychain.elevenLabsAccount) {
+                    await KeyValidator().checkElevenLabs($0)
+                }
+            } header: {
+                Text("API key (optional)")
+            } footer: {
+                Text("Without a key, Prepvox uses the voices and speech recognition built into macOS.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct KeyRow: View {
     let title: LocalizedStringKey
+    let placeholder: LocalizedStringKey
     let account: String
     let check: (String) async -> KeyCheck
 
     @State private var value = ""
     @State private var status = ""
+    @State private var statusColor = Color.secondary
     @State private var checking = false
 
     var body: some View {
-        Section(title) {
-            SecureField(title, text: $value)
-            HStack {
-                Button("Save & Check") { Task { await saveAndCheck() } }
-                    .disabled(checking)
-                Text(status).foregroundStyle(.secondary)
+        SettingsRow(title, systemImage: "key.fill") {
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack {
+                    SecureField(title, text: $value, prompt: Text(placeholder))
+                        .labelsHidden()
+                        .frame(width: 240)
+                    Button("Save & Check") { Task { await saveAndCheck() } }
+                        .disabled(checking)
+                }
+                if !status.isEmpty {
+                    Text(status)
+                        .font(.callout)
+                        .foregroundStyle(statusColor)
+                }
             }
         }
         .onAppear { if value.isEmpty { value = Keychain.get(account) ?? "" } }
@@ -92,21 +318,26 @@ private struct KeyField: View {
     private func saveAndCheck() async {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Keychain.set(trimmed.isEmpty ? nil : trimmed, for: account) else {
-            status = String(localized: "Not saved to Keychain")
+            show(String(localized: "Not saved to Keychain"), .red)
             return
         }
         if trimmed.isEmpty {
-            status = String(localized: "Removed")
+            show(String(localized: "Removed"), .secondary)
             return
         }
         checking = true
-        status = String(localized: "Checking...")
+        show(String(localized: "Checking..."), .secondary)
         let result = await check(trimmed)
         checking = false
         switch result {
-        case .valid: status = String(localized: "Valid")
-        case .invalid: status = String(localized: "Invalid key")
-        case .unreachable(let reason): status = String(localized: "Unreachable: \(reason)")
+        case .valid: show(String(localized: "Valid"), .green)
+        case .invalid: show(String(localized: "Invalid key"), .red)
+        case .unreachable(let reason): show(String(localized: "Unreachable: \(reason)"), .red)
         }
+    }
+
+    private func show(_ text: String, _ color: Color) {
+        status = text
+        statusColor = color
     }
 }
