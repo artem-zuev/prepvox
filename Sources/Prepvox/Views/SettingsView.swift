@@ -48,8 +48,10 @@ struct SettingsView: View {
             }
             .padding()
             .tabItem { Label("Prompt", systemImage: "text.alignleft") }
+            AudioCheckView()
+                .tabItem { Label("Audio check", systemImage: "waveform") }
         }
-        .frame(width: 520, height: 420)
+        .frame(width: 560, height: 480)
     }
 
     private static let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
