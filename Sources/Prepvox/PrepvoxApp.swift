@@ -12,6 +12,7 @@ final class AppState {
         }
     }
     var interviews: [Interview] = []
+    var activeSessionID: UUID?
 
     init(storage: Storage) {
         self.storage = storage

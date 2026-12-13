@@ -1,0 +1,264 @@
+import SwiftUI
+import PrepvoxCore
+
+func clockText(_ seconds: Int) -> String {
+    Duration.seconds(max(0, seconds)).formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
+}
+
+struct LiveSessionView: View {
+    let model: SessionModel
+    let controller: TurnController
+    @State private var confirmingEnd = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 16) {
+                stage
+                controls
+            }
+            .padding(20)
+            Divider()
+            TranscriptView(controller: controller)
+                .frame(width: 300)
+        }
+        .alert("End the interview?", isPresented: $confirmingEnd) {
+            Button("End", role: .destructive) { model.end() }
+            Button("Continue", role: .cancel) {}
+        }
+    }
+
+    private var stage: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(spacing: 12) {
+                InterviewerAvatar(speaking: controller.state == .speaking)
+                Text("Interviewer").font(.title3.weight(.semibold))
+                if let status {
+                    HStack(spacing: 6) {
+                        Circle().fill(status.color).frame(width: 8, height: 8)
+                        Text(status.title).foregroundStyle(.secondary)
+                    }
+                    .font(.callout)
+                }
+                subtitles
+                    .font(.title3)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 560, minHeight: 80, alignment: .top)
+            }
+            .padding(.horizontal, 18)
+            Spacer(minLength: 12)
+            HStack {
+                Spacer()
+                youTile
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(RadialGradient(
+                    colors: [Color(red: 0.24, green: 0.29, blue: 0.39).opacity(0.55), .clear],
+                    center: .center, startRadius: 10, endRadius: 460
+                ))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color.primary.opacity(0.06))
+                }
+        }
+        .overlay(alignment: .top) { banners.padding(12) }
+    }
+
+    private var status: (title: LocalizedStringKey, color: Color)? {
+        switch controller.state {
+        case .speaking: ("Speaking", .blue)
+        case .listening: ("Listening", .green)
+        case .thinking: ("Thinking…", .orange)
+        case .paused: ("Paused", .red)
+        case .idle, .finished: nil
+        }
+    }
+
+    @ViewBuilder
+    private var subtitles: some View {
+        switch controller.state {
+        case .speaking:
+            Text(controller.currentPhrase)
+        case .listening, .thinking:
+            Text(controller.liveAnswer)
+                .foregroundStyle(.secondary)
+                .lineLimit(3)
+                .truncationMode(.head)
+        default:
+            EmptyView()
+        }
+    }
+
+    private var banners: some View {
+        VStack(spacing: 8) {
+            if case .paused(let message) = controller.state {
+                Banner(text: String(localized: "Connection problem: \(message)"), retry: controller.retry)
+            }
+            if let warning = model.microphoneWarning { Banner(text: warning) }
+            if let error = model.recognitionError { Banner(text: error) }
+            if let error = model.saveError { Banner(text: error) }
+        }
+    }
+
+    private var youTile: some View {
+        let speaking = controller.state == .speaking
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("You").font(.headline)
+            LevelBars(level: speaking ? 0 : model.level, active: !speaking && model.voiceActive)
+            if let hint {
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(width: 150, alignment: .leading)
+        .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
+    }
+
+    private var hint: String? {
+        switch controller.state {
+        case .speaking:
+            String(localized: "Mic is off while the interviewer speaks")
+        case .listening:
+            String(localized: "Your answer ends after \(model.silenceToCommit.formatted(.number.precision(.fractionLength(0...1)))) s of silence")
+        case .thinking:
+            String(localized: "Preparing the next question")
+        default:
+            nil
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            Button("I'm done") { controller.candidateFinished() }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.space, modifiers: [])
+                .disabled(controller.state != .listening)
+            Button("Interrupt") { controller.interrupt() }
+                .disabled(controller.state != .speaking)
+            Button("End interview", role: .destructive) { confirmingEnd = true }
+                .tint(.red)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+    }
+}
+
+private struct InterviewerAvatar: View {
+    let speaking: Bool
+
+    var body: some View {
+        TimelineView(.animation(paused: !speaking)) { context in
+            let wave = speaking ? (sin(context.date.timeIntervalSinceReferenceDate * 4) + 1) / 2 : 0
+            ZStack {
+                Circle()
+                    .stroke(Color.blue.opacity(speaking ? 0.3 + 0.5 * wave : 0.15), lineWidth: 3)
+                    .frame(width: 108, height: 108)
+                    .scaleEffect(1 + 0.08 * wave)
+                Circle()
+                    .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 92, height: 92)
+                    .overlay {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 40, weight: .medium))
+                            .foregroundStyle(.white)
+                    }
+            }
+            .frame(width: 124, height: 124)
+        }
+    }
+}
+
+private struct LevelBars: View {
+    let level: Double
+    let active: Bool
+    private static let weights = [0.55, 0.8, 1, 0.8, 0.55]
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Self.weights.indices, id: \.self) { index in
+                Capsule()
+                    .fill(active ? Color.green : Color.secondary.opacity(0.5))
+                    .frame(width: 4, height: max(4, 22 * level * Self.weights[index]))
+            }
+        }
+        .frame(height: 22)
+        .animation(.easeOut(duration: 0.12), value: level)
+    }
+}
+
+private struct Banner: View {
+    let text: String
+    var retry: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(text).frame(maxWidth: .infinity, alignment: .leading)
+            if let retry { Button("Retry", action: retry) }
+        }
+        .font(.callout)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: .rect(cornerRadius: 10, style: .continuous))
+    }
+}
+
+private struct TranscriptView: View {
+    let controller: TurnController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Transcript")
+                .font(.headline)
+                .padding(16)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(controller.turns) { turn in
+                        VStack(alignment: .leading, spacing: 4) {
+                            caption(for: turn.speaker, at: turn.startedAt)
+                            Text(text(for: turn)).textSelection(.enabled)
+                        }
+                    }
+                    if controller.state == .listening || controller.state == .thinking {
+                        VStack(alignment: .leading, spacing: 4) {
+                            caption(for: .candidate, at: controller.turns.last?.endedAt ?? 0)
+                            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                                let caretVisible = Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                                Text("\(Text(controller.liveAnswer))\(Text(verbatim: " ▍").foregroundStyle(caretVisible ? Color.blue : .clear))")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .defaultScrollAnchor(.bottom)
+        }
+        .background(Color.primary.opacity(0.03))
+    }
+
+    private func caption(for speaker: Speaker, at time: TimeInterval) -> some View {
+        Group {
+            switch speaker {
+            case .interviewer: Text("Interviewer · \(clockText(Int(time)))").foregroundStyle(.secondary)
+            case .candidate: Text("You · \(clockText(Int(time)))").foregroundStyle(.blue)
+            }
+        }
+        .font(.caption.weight(.medium))
+    }
+
+    private func text(for turn: Turn) -> String {
+        let inProgress = turn.speaker == .interviewer && turn.text.isEmpty && turn.id == controller.turns.last?.id
+        return inProgress ? controller.currentPhrase : turn.text
+    }
+}

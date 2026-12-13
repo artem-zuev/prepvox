@@ -1,18 +1,76 @@
 import Foundation
 import PrepvoxCore
 
+@MainActor private final class SessionRecognizer: RecognizerControl {
+    let speech: AppleSpeechRecognizer
+    private(set) var voiceActive = false
+    private var detector: VoiceActivityDetector
+
+    init(speech: AppleSpeechRecognizer, sensitivity: Double) {
+        self.speech = speech
+        detector = VoiceActivityDetector(sensitivity: sensitivity)
+    }
+
+    func detectVoice(rms: Float, at time: TimeInterval) -> ListenerEvent? {
+        let event = detector.process(rms: rms, at: time)
+        switch event {
+        case .voiceStarted: voiceActive = true
+        case .voiceStopped: voiceActive = false
+        default: break
+        }
+        return event
+    }
+
+    func commitSegment() {
+        speech.commitSegment()
+    }
+
+    func setListening(_ listening: Bool) {
+        speech.setListening(listening)
+        guard listening else { return }
+        detector.resetVoice()
+        voiceActive = false
+    }
+}
+
 @Observable @MainActor
 final class SessionModel {
     enum Phase: Equatable {
         case preparing
         case missing
-        case ready(openingLine: String)
         case failed(String)
+        case lobby
+        case blocked
+        case running
+        case finished
     }
 
-    private(set) var phase: Phase = .preparing
+    var phase: Phase {
+        if stage == .lobby, let active = appState.activeSessionID, active != interviewId { return .blocked }
+        return stage
+    }
+
+    private(set) var interview: Interview?
+    private(set) var controller: TurnController?
+    private(set) var isStarting = false
+    private(set) var lobbyError: String?
+    private(set) var microphoneDenied = false
+    private(set) var level = 0.0
+    private(set) var voiceActive = false
+    private(set) var elapsedSeconds = 0
+    private(set) var silenceToCommit: TimeInterval = 0
+    private(set) var microphoneWarning: String?
+    private(set) var recognitionError: String?
+    private(set) var saveError: String?
+
+    private var stage: Phase = .preparing
     private let interviewId: UUID
     private let appState: AppState
+    private let microphone = Microphone()
+    private var listener: SessionRecognizer?
+    private var startUptime: TimeInterval = 0
+    private var savedTurns: [Turn] = []
+    private var tickTask: Task<Void, Never>?
 
     init(interviewId: UUID, appState: AppState) {
         self.interviewId = interviewId
@@ -20,17 +78,19 @@ final class SessionModel {
     }
 
     func prepare() async {
-        phase = .preparing
+        guard controller == nil else { return }
+        stage = .preparing
         guard var interview = appState.interviews.first(where: { $0.id == interviewId }) else {
-            phase = .missing
+            stage = .missing
             return
         }
-        if let plan = interview.plan {
-            phase = .ready(openingLine: plan.openingLine)
+        if interview.plan != nil {
+            self.interview = interview
+            stage = .lobby
             return
         }
         guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
-            phase = .failed(String(localized: "Add your Anthropic API key in Settings"))
+            stage = .failed(String(localized: "Add your Anthropic API key in Settings"))
             return
         }
         do {
@@ -38,10 +98,182 @@ final class SessionModel {
                 .makePlan(setup: interview.setup, settings: appState.settings)
             interview.plan = plan
             try appState.save(interview)
-            phase = .ready(openingLine: plan.openingLine)
+            self.interview = interview
+            stage = .lobby
         } catch {
             if Task.isCancelled { return }
-            phase = .failed(message(for: error))
+            stage = .failed(message(for: error))
+        }
+    }
+
+    func begin() async {
+        guard phase == .lobby, !isStarting, let setup = interview?.setup, let plan = interview?.plan else { return }
+        appState.activeSessionID = interviewId
+        isStarting = true
+        defer { isStarting = false }
+        lobbyError = nil
+        microphoneDenied = false
+        let settings = appState.settings
+        guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
+            abandonStart(String(localized: "Add your Anthropic API key in Settings"))
+            return
+        }
+        guard await Microphone.requestPermission() else {
+            microphoneDenied = true
+            abandonStart(String(localized: "Microphone access is denied"))
+            return
+        }
+        let speech = AppleSpeechRecognizer(locale: Locale(identifier: setup.interviewLanguage))
+        let events: AsyncStream<ListenerEvent>
+        do {
+            try await speech.prepare()
+            events = try await speech.start()
+        } catch {
+            abandonStart(error.localizedDescription)
+            return
+        }
+        guard appState.activeSessionID == interviewId else {
+            await speech.stop()
+            return
+        }
+
+        let listener = SessionRecognizer(speech: speech, sensitivity: settings.vadSensitivity)
+        let player = PCMPlayer()
+        player.setOutputDevice(uid: settings.outputDeviceUID)
+        let startUptime = ProcessInfo.processInfo.systemUptime
+        let controller = TurnController(
+            history: ConversationHistory(openingLine: plan.openingLine),
+            openingLine: plan.openingLine,
+            clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes),
+            llm: ClaudeInterviewer(
+                client: ClaudeClient(apiKey: key),
+                model: settings.interviewModel,
+                system: Prompts.interviewSystem(basePrompt: settings.interviewerPrompt, setup: setup, plan: plan)
+            ),
+            speech: AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player),
+            recognizer: listener,
+            silenceToPrefetch: settings.silenceToPrefetch,
+            silenceToCommit: settings.silenceToCommit,
+            now: { ProcessInfo.processInfo.systemUptime - startUptime }
+        )
+        microphone.onConfigurationChange = { [weak self] error in
+            let message = error?.localizedDescription
+            Task { @MainActor in self?.microphoneChanged(message) }
+        }
+        do {
+            try microphone.start(
+                deviceUID: settings.inputDeviceUID,
+                onBuffer: { speech.append($0) },
+                onLevel: { [weak self] rms in
+                    let time = ProcessInfo.processInfo.systemUptime
+                    Task { @MainActor in self?.handleLevel(rms, at: time) }
+                }
+            )
+            try microphone.startRecording(to: appState.storage.sessionAudioURL(interviewId: interviewId))
+        } catch {
+            microphone.stop()
+            await speech.stop()
+            abandonStart(error.localizedDescription)
+            return
+        }
+
+        self.listener = listener
+        self.controller = controller
+        self.startUptime = startUptime
+        silenceToCommit = settings.silenceToCommit
+        Task { [weak self] in
+            for await event in events {
+                self?.controller?.handle(event)
+            }
+            guard let self, self.stage == .running, let failure = speech.failure else { return }
+            recognitionError = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
+        }
+        interview?.status = .inProgress
+        stage = .running
+        controller.start()
+        save()
+        tickTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled else { return }
+                tick()
+            }
+        }
+    }
+
+    func end() {
+        finish(as: .finished)
+    }
+
+    func close() {
+        finish(as: .interrupted)
+        if appState.activeSessionID == interviewId { appState.activeSessionID = nil }
+    }
+
+    private func abandonStart(_ message: String) {
+        lobbyError = message
+        if appState.activeSessionID == interviewId { appState.activeSessionID = nil }
+    }
+
+    private func tick() {
+        guard stage == .running, let controller else { return }
+        controller.tick()
+        let seconds = Int(ProcessInfo.processInfo.systemUptime - startUptime)
+        if seconds != elapsedSeconds { elapsedSeconds = seconds }
+        if controller.turns != savedTurns { save() }
+        if controller.state == .finished { finish(as: .finished) }
+    }
+
+    private func handleLevel(_ rms: Float, at uptime: TimeInterval) {
+        guard stage == .running, let listener, let controller else { return }
+        level = LevelMeter.scale(rms)
+        if let event = listener.detectVoice(rms: rms, at: uptime - startUptime) {
+            controller.handle(event)
+        }
+        voiceActive = listener.voiceActive
+    }
+
+    private func microphoneChanged(_ error: String?) {
+        guard stage == .running else { return }
+        if let error {
+            microphoneWarning = error
+        } else if let uid = appState.settings.inputDeviceUID, AudioDevices.deviceID(uid: uid) == nil {
+            microphoneWarning = String(localized: "Microphone disconnected — switched to the system default")
+        } else {
+            microphoneWarning = nil
+        }
+    }
+
+    private func finish(as status: InterviewStatus) {
+        guard stage == .running, let controller, let listener else { return }
+        controller.endInterview()
+        tickTask?.cancel()
+        tickTask = nil
+        microphone.stop()
+        Task { await listener.speech.stop() }
+        elapsedSeconds = Int(ProcessInfo.processInfo.systemUptime - startUptime)
+        level = 0
+        voiceActive = false
+        stage = .finished
+        interview?.status = status
+        save()
+        appState.activeSessionID = nil
+    }
+
+    private func save() {
+        guard var interview, let controller else { return }
+        interview.turns = controller.turns.map { turn in
+            var turn = turn
+            if turn.speaker == .candidate, turn.audioFile == nil { turn.audioFile = Storage.sessionAudioFile }
+            return turn
+        }
+        savedTurns = controller.turns
+        self.interview = interview
+        do {
+            try appState.save(interview)
+            saveError = nil
+        } catch {
+            saveError = String(localized: "Could not save the interview: \(error.localizedDescription)")
         }
     }
 
