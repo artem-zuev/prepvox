@@ -134,7 +134,12 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         cancelRequest()
         speech.stop()
         closeInterrupted(interviewerTurn)
-        if candidateTurn != nil { history.appendInterviewer(turns[interviewerTurn].text, interrupted: true) }
+        let spoken = turns[interviewerTurn].text
+        if interviewerTurn == 0 {
+            history = ConversationHistory(openingLine: "\(spoken) [interrupted by the candidate]")
+        } else {
+            history.appendInterviewer(spoken, interrupted: true)
+        }
         beginListening()
     }
 

@@ -309,7 +309,7 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.liveAnswer == "")
     }
 
-    @Test func interruptOpeningKeepsHistory() async {
+    @Test func interruptOpeningTruncatesHistory() async {
         let controller = makeController()
         controller.start()
         speech.startPhrase(0)
@@ -318,7 +318,10 @@ private final class FakeLLM: InterviewerLLM {
         #expect(speech.stops == 1)
         #expect(controller.turns.map(\.text) == ["Hello!"])
         #expect(controller.turns.first?.interrupted == true)
-        #expect(controller.history == ConversationHistory(openingLine: opening))
+        #expect(controller.history.messages == [
+            Message(role: .user, content: "[Interview starts]"),
+            Message(role: .assistant, content: "Hello! [interrupted by the candidate]"),
+        ])
         #expect(controller.state == .listening)
     }
 
