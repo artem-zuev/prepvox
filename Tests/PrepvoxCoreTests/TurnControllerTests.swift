@@ -564,4 +564,21 @@ private final class FakeLLM: InterviewerLLM {
         #expect(llm.calls.last?.messages.last?.content.hasPrefix("I am Alex\n\n") == true)
         #expect(controller.state == .thinking)
     }
+
+    @Test func noiseWithoutWordsDoesNotAutoCommit() async throws {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.voiceStopped(at: 10.3))
+        time = 11.2
+        controller.tick()
+        time = 13
+        controller.tick()
+        #expect(controller.state == .listening)
+        #expect(llm.calls.isEmpty)
+        #expect(recognizer.commits == 0)
+        controller.candidateFinished()
+        #expect(controller.state == .thinking)
+        #expect(recognizer.commits == 1)
+        #expect(llm.calls.last?.messages.last?.content.hasPrefix("[The candidate said nothing]") == true)
+    }
 }

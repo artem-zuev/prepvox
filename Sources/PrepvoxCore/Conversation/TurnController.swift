@@ -110,7 +110,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     }
 
     public func tick() {
-        guard state == .listening, !voiceActive, answerStartedAt != nil, let lastVoiceStoppedAt else { return }
+        guard state == .listening, !voiceActive, answerStartedAt != nil, !liveAnswer.isEmpty, let lastVoiceStoppedAt else { return }
         let silence = now() - lastVoiceStoppedAt
         if silence >= silenceToPrefetch, !prefetchStarted {
             prefetchStarted = true
