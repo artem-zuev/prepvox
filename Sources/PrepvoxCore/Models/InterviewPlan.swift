@@ -31,3 +31,28 @@ public struct InterviewPlan: Codable, Equatable, Sendable {
         case openingLine = "opening_line"
     }
 }
+
+extension InterviewPlan {
+    public static let jsonSchema: JSONValue = [
+        "type": "object",
+        "properties": [
+            "blocks": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "properties": [
+                        "title": ["type": "string"],
+                        "goal": ["type": "string"],
+                        "minutes": ["type": "integer"],
+                        "sample_questions": ["type": "array", "items": ["type": "string"]],
+                    ],
+                    "required": ["title", "goal", "minutes", "sample_questions"],
+                    "additionalProperties": false,
+                ],
+            ],
+            "opening_line": ["type": "string"],
+        ],
+        "required": ["blocks", "opening_line"],
+        "additionalProperties": false,
+    ]
+}
