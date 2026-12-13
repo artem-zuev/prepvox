@@ -1,0 +1,186 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import PrepvoxCore
+
+private struct Failure: LocalizedError {
+    var errorDescription: String? { "Network is down" }
+}
+
+private final class FakeLLM: InterviewerLLM {
+    final class Call: Sendable {
+        let messages: [Message]
+        private let continuation: AsyncThrowingStream<String, Error>.Continuation
+        private let cancelled = Mutex(false)
+
+        init(messages: [Message], continuation: AsyncThrowingStream<String, Error>.Continuation) {
+            self.messages = messages
+            self.continuation = continuation
+        }
+
+        var isCancelled: Bool { cancelled.withLock { $0 } }
+        func yield(_ text: String) { continuation.yield(text) }
+        func finish() { continuation.finish() }
+        func fail(_ error: Error) { continuation.finish(throwing: error) }
+        func markCancelled() { cancelled.withLock { $0 = true } }
+    }
+
+    private let recorded = Mutex<[Call]>([])
+    var calls: [Call] { recorded.withLock { $0 } }
+
+    func reply(to history: [Message]) -> AsyncThrowingStream<String, Error> {
+        let (stream, continuation) = AsyncThrowingStream<String, Error>.makeStream()
+        let call = Call(messages: history, continuation: continuation)
+        continuation.onTermination = { if case .cancelled = $0 { call.markCancelled() } }
+        recorded.withLock { $0.append(call) }
+        return stream
+    }
+}
+
+@MainActor private final class FakeSpeech: SpeechOutput {
+    var onPhraseStarted: ((Int) -> Void)?
+    private(set) var enqueued: [String] = []
+    private(set) var stops = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func enqueue(_ phrase: String) { enqueued.append(phrase) }
+    func finish() async { await withCheckedContinuation { waiters.append($0) } }
+    func stop() {
+        stops += 1
+        completeAll()
+    }
+    func startPhrase(_ global: Int) { onPhraseStarted?(global) }
+    func completeAll() {
+        let pending = waiters
+        waiters = []
+        pending.forEach { $0.resume() }
+    }
+}
+
+@MainActor private final class FakeRecognizer: RecognizerControl {
+    private(set) var commits = 0
+    private(set) var listening: [Bool] = []
+    func commitSegment() { commits += 1 }
+    func setListening(_ listening: Bool) { self.listening.append(listening) }
+}
+
+@MainActor @Suite final class TurnControllerTests {
+    private let opening = "Hello! I'm Anna. Tell me about yourself."
+    private let llm = FakeLLM()
+    private let speech = FakeSpeech()
+    private let recognizer = FakeRecognizer()
+    private var time: TimeInterval = 0
+
+    private func makeController(minutes: Int = 30) -> TurnController {
+        let plan = InterviewPlan(blocks: [PlanBlock(title: "Intro", goal: "", minutes: minutes, sampleQuestions: [])], openingLine: opening)
+        return TurnController(
+            history: ConversationHistory(openingLine: opening), openingLine: opening,
+            clock: InterviewClock(plan: plan, durationMinutes: minutes), llm: llm,
+            speech: speech, recognizer: recognizer,
+            silenceToPrefetch: 0.8, silenceToCommit: 2.0,
+            now: { [unowned self] in self.time }
+        )
+    }
+
+    private func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+    }
+
+    private func finishSpeech() async {
+        await settle()
+        speech.completeAll()
+        await settle()
+    }
+
+    private func listeningController(minutes: Int = 30) async -> TurnController {
+        let controller = makeController(minutes: minutes)
+        controller.start()
+        await finishSpeech()
+        return controller
+    }
+
+    private func say(_ text: String, from start: TimeInterval, to end: TimeInterval, _ controller: TurnController) {
+        controller.handle(.voiceStarted(at: start))
+        controller.handle(.final(text, words: []))
+        controller.handle(.voiceStopped(at: end))
+    }
+
+    private func committedController() async throws -> (TurnController, FakeLLM.Call) {
+        let controller = await listeningController()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 12.0
+        controller.tick()
+        time = 14.1
+        controller.tick()
+        return (controller, try #require(llm.calls.last))
+    }
+
+    @Test func openingThenListening() async {
+        let controller = makeController()
+        controller.start()
+        #expect(speech.enqueued == ["Hello!", "I'm Anna.", "Tell me about yourself."])
+        #expect(controller.state == .speaking)
+        #expect(controller.turns.map(\.text) == [opening])
+        #expect(recognizer.listening == [false])
+        await finishSpeech()
+        #expect(controller.state == .listening)
+        #expect(recognizer.listening.last == true)
+    }
+
+    @Test func normalTurn() async throws {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.final("I am Alex", words: [TimedWord(text: "Alex", start: 0.5, end: 0.9, confidence: 0.9)]))
+        controller.handle(.voiceStopped(at: 11))
+        #expect(controller.liveAnswer == "I am Alex")
+        time = 12.0
+        controller.tick()
+        #expect(recognizer.commits == 1)
+        #expect(llm.calls.count == 1)
+        let call = try #require(llm.calls.first)
+        let last = try #require(call.messages.last)
+        #expect(last.role == .user)
+        #expect(last.content.contains("I am Alex"))
+        #expect(last.content.contains("<time>"))
+        time = 12.5
+        call.yield("Nice to meet you. ")
+        call.yield("What do you do now?")
+        call.finish()
+        await settle()
+        #expect(speech.enqueued.count == 3)
+        #expect(controller.state == .listening)
+        time = 14.1
+        controller.tick()
+        #expect(recognizer.commits == 1)
+        #expect(llm.calls.count == 1)
+        #expect(recognizer.listening.last == false)
+        #expect(Array(speech.enqueued.dropFirst(3)) == ["Nice to meet you.", "What do you do now?"])
+        #expect(controller.state == .speaking)
+        #expect(controller.history.messages.count == 2)
+        time = 14.4
+        speech.startPhrase(3)
+        #expect(controller.currentPhrase == "Nice to meet you.")
+        #expect(controller.history.messages.last == last)
+        #expect(controller.turns.map(\.speaker) == [.interviewer, .candidate, .interviewer])
+        #expect(controller.turns.map(\.id) == [0, 1, 2])
+        let candidate = controller.turns[1]
+        #expect(candidate.text == "I am Alex")
+        #expect(candidate.words?.map(\.text) == ["Alex"])
+        #expect(candidate.startedAt == 10)
+        #expect(candidate.endedAt == 11)
+        #expect(candidate.timings == TurnTimings(lastVoiceAt: 11, finalTextAt: 14.1, firstTokenAt: nil, firstAudioAt: nil))
+        #expect(controller.turns[2].startedAt == 14.4)
+        #expect(controller.turns[2].timings == TurnTimings(lastVoiceAt: nil, finalTextAt: nil, firstTokenAt: 12.5, firstAudioAt: 14.4))
+        speech.startPhrase(4)
+        #expect(controller.currentPhrase == "What do you do now?")
+        time = 17
+        await finishSpeech()
+        #expect(controller.state == .listening)
+        #expect(recognizer.listening.last == true)
+        #expect(controller.liveAnswer == "")
+        #expect(controller.turns.count == 3)
+        #expect(controller.turns[2].text == "Nice to meet you. What do you do now?")
+        #expect(controller.turns[2].endedAt == 17)
+        #expect(controller.history.messages.last == Message(role: .assistant, content: "Nice to meet you. What do you do now?"))
+    }
+}

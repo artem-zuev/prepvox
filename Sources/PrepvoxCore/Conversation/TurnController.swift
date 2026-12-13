@@ -1,0 +1,258 @@
+import Foundation
+import Observation
+
+public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thinking, paused(String), finished }
+
+@Observable @MainActor public final class TurnController {
+    public private(set) var state: TurnState = .idle
+    public private(set) var turns: [Turn] = []
+    public private(set) var history: ConversationHistory
+    public private(set) var currentPhrase = ""
+    public var liveAnswer: String {
+        (finals + [partial])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    private struct Request {
+        let text: String
+        let note: TimeNote
+        let messages: [Message]
+        var task: Task<Void, Never>?
+        var reply = ""
+        var firstTokenAt: TimeInterval?
+        var streamDone = false
+    }
+
+    private let openingLine: String
+    private let clock: InterviewClock
+    private let llm: InterviewerLLM
+    private let speech: SpeechOutput
+    private let recognizer: RecognizerControl
+    private let silenceToPrefetch: TimeInterval
+    private let silenceToCommit: TimeInterval
+    private let now: @MainActor () -> TimeInterval
+
+    private var finals: [String] = []
+    private var words: [TimedWord] = []
+    private var partial = ""
+    private var answerStartedAt: TimeInterval?
+    private var voiceActive = false
+    private var lastVoiceStoppedAt: TimeInterval?
+    private var prefetchStarted = false
+    private var committedAt: TimeInterval?
+
+    private var revision = 0
+    private var request: Request?
+    private var phraseBase = 0
+    private var phrases: [String] = []
+    private var spoken = 0
+    private var splitter = PhraseSplitter()
+    private var candidateTurn: Int?
+    private var interviewerTurn: Int?
+
+    public init(history: ConversationHistory, openingLine: String, clock: InterviewClock, llm: InterviewerLLM,
+                speech: SpeechOutput, recognizer: RecognizerControl,
+                silenceToPrefetch: TimeInterval, silenceToCommit: TimeInterval,
+                now: @escaping @MainActor () -> TimeInterval) {
+        self.history = history
+        self.openingLine = openingLine
+        self.clock = clock
+        self.llm = llm
+        self.speech = speech
+        self.recognizer = recognizer
+        self.silenceToPrefetch = silenceToPrefetch
+        self.silenceToCommit = silenceToCommit
+        self.now = now
+        speech.onPhraseStarted = { [weak self] in self?.phraseStarted($0) }
+    }
+
+    public func start() {
+        guard state == .idle else { return }
+        let time = now()
+        turns.append(Turn(id: 0, speaker: .interviewer, text: openingLine, translation: nil, startedAt: time, endedAt: time,
+                          interrupted: false, audioFile: nil, words: nil, timings: nil))
+        interviewerTurn = 0
+        recognizer.setListening(false)
+        state = .speaking
+        startPlayback()
+        enqueue(splitter.append(openingLine) + [splitter.flush()].compactMap { $0 })
+        whenPlayed { $0.openingPlayed() }
+    }
+
+    public func handle(_ event: ListenerEvent) {
+        guard state != .idle, state != .finished else { return }
+        switch event {
+        case .voiceStarted(let at):
+            guard state == .listening else { return }
+            voiceActive = true
+            answerStartedAt = answerStartedAt ?? at
+        case .voiceStopped(let at):
+            guard candidateTurn == nil else { return }
+            voiceActive = false
+            lastVoiceStoppedAt = at
+        case .partial(let text):
+            partial = text
+        case .final(let text, let newWords):
+            finals.append(text)
+            words += newWords
+            partial = ""
+        }
+    }
+
+    public func tick() {
+        guard state == .listening, !voiceActive, answerStartedAt != nil, let lastVoiceStoppedAt else { return }
+        let silence = now() - lastVoiceStoppedAt
+        if silence >= silenceToPrefetch, !prefetchStarted {
+            prefetchStarted = true
+            sendAnswer()
+        }
+        if silence >= silenceToCommit { commit() }
+    }
+
+    public func candidateFinished() {}
+    public func interrupt() {}
+    public func endInterview() {}
+    public func retry() {}
+
+    private func sendAnswer() {
+        recognizer.commitSegment()
+        let text = liveAnswer
+        let note = clock.note(elapsed: now())
+        send(Request(text: text, note: note, messages: history.messages(withCandidate: text, note: note)))
+    }
+
+    private func send(_ newRequest: Request) {
+        revision += 1
+        let expected = revision
+        let stream = llm.reply(to: newRequest.messages)
+        request = newRequest
+        request?.task = Task { [weak self] in
+            do {
+                for try await delta in stream { self?.received(delta, revision: expected) }
+                self?.streamFinished(revision: expected)
+            } catch {
+            }
+        }
+    }
+
+    private func received(_ delta: String, revision expected: Int) {
+        guard expected == revision, request != nil else { return }
+        if request?.firstTokenAt == nil { request?.firstTokenAt = now() }
+        request?.reply += delta
+        if committedAt != nil { enqueue(splitter.append(delta)) }
+    }
+
+    private func streamFinished(revision expected: Int) {
+        guard expected == revision, request != nil else { return }
+        request?.streamDone = true
+        if committedAt != nil { finishStream() }
+    }
+
+    private func commit() {
+        if request == nil { sendAnswer() }
+        recognizer.setListening(false)
+        committedAt = now()
+        play()
+    }
+
+    private func play() {
+        guard let request else { return }
+        state = .thinking
+        startPlayback()
+        enqueue(splitter.append(request.reply))
+        if request.streamDone { finishStream() }
+    }
+
+    private func finishStream() {
+        enqueue([splitter.flush()].compactMap { $0 })
+        whenPlayed { $0.replyPlayed() }
+    }
+
+    private func startPlayback() {
+        phraseBase += phrases.count
+        phrases = []
+        spoken = 0
+        splitter = PhraseSplitter()
+    }
+
+    private func enqueue(_ newPhrases: [String]) {
+        for phrase in newPhrases {
+            speech.enqueue(phrase)
+            phrases.append(phrase)
+        }
+        if !newPhrases.isEmpty, state == .thinking { state = .speaking }
+    }
+
+    private func whenPlayed(_ action: @escaping @MainActor (TurnController) -> Void) {
+        let expected = revision
+        Task { [weak self] in
+            await self?.speech.finish()
+            guard let self, self.revision == expected else { return }
+            action(self)
+        }
+    }
+
+    private func phraseStarted(_ global: Int) {
+        let local = global - phraseBase
+        guard state == .speaking, phrases.indices.contains(local) else { return }
+        spoken = max(spoken, local + 1)
+        currentPhrase = phrases[local]
+        becameAudible()
+    }
+
+    private func becameAudible() {
+        guard interviewerTurn == nil, let request else { return }
+        let time = now()
+        if candidateTurn == nil {
+            history.appendCandidate(request.text, note: request.note)
+            recordCandidateTurn(at: time)
+        }
+        interviewerTurn = turns.count
+        turns.append(Turn(id: turns.count, speaker: .interviewer, text: "", translation: nil, startedAt: time, endedAt: time,
+                          interrupted: false, audioFile: nil, words: nil,
+                          timings: TurnTimings(lastVoiceAt: nil, finalTextAt: nil, firstTokenAt: request.firstTokenAt, firstAudioAt: time)))
+    }
+
+    private func recordCandidateTurn(at time: TimeInterval) {
+        candidateTurn = turns.count
+        turns.append(Turn(id: turns.count, speaker: .candidate, text: liveAnswer, translation: nil,
+                          startedAt: answerStartedAt ?? time, endedAt: lastVoiceStoppedAt ?? time,
+                          interrupted: false, audioFile: nil, words: words,
+                          timings: TurnTimings(lastVoiceAt: lastVoiceStoppedAt, finalTextAt: committedAt, firstTokenAt: nil, firstAudioAt: nil)))
+    }
+
+    private func openingPlayed() {
+        if let interviewerTurn { turns[interviewerTurn].endedAt = now() }
+        beginListening()
+    }
+
+    private func replyPlayed() {
+        guard let request else { return }
+        becameAudible()
+        let reply = request.reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let interviewerTurn {
+            turns[interviewerTurn].text = reply
+            turns[interviewerTurn].endedAt = now()
+        }
+        history.appendInterviewer(reply, interrupted: false)
+        beginListening()
+    }
+
+    private func beginListening() {
+        request = nil
+        prefetchStarted = false
+        committedAt = nil
+        candidateTurn = nil
+        interviewerTurn = nil
+        finals = []
+        words = []
+        partial = ""
+        answerStartedAt = nil
+        voiceActive = false
+        lastVoiceStoppedAt = nil
+        recognizer.setListening(true)
+        state = .listening
+    }
+}
