@@ -183,6 +183,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         cancelRequest()
         if !phrases.isEmpty { speech.stop() }
         committedAt = nil
+        lastVoiceStoppedAt = nil
         recognizer.setListening(true)
         state = .listening
     }

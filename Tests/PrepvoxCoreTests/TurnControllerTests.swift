@@ -489,4 +489,24 @@ private final class FakeLLM: InterviewerLLM {
         controller.interrupt()
         #expect(controller.history.messages.last == Message(role: .assistant, content: "B one. B two. [interrupted by the candidate]"))
     }
+
+    @Test func interruptBeforeAudioWaitsForCandidate() async throws {
+        let (controller, call) = try await committedController()
+        #expect(controller.state == .thinking)
+        controller.interrupt()
+        await settle()
+        #expect(call.isCancelled)
+        #expect(controller.state == .listening)
+        time = 20
+        controller.tick()
+        #expect(controller.state == .listening)
+        #expect(llm.calls.count == 1)
+        controller.handle(.voiceStarted(at: 21))
+        controller.handle(.final("and more", words: []))
+        controller.handle(.voiceStopped(at: 22))
+        time = 24.1
+        controller.tick()
+        #expect(controller.state == .thinking)
+        #expect(llm.calls.last?.messages.last?.content.hasPrefix("I am Alex and more\n\n") == true)
+    }
 }
