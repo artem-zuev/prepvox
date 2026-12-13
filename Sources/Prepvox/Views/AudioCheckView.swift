@@ -13,8 +13,10 @@ final class AudioCheckModel {
     private(set) var microphoneDenied = false
 
     private let microphone = Microphone()
+    private let player = PCMPlayer()
     private var recognizer: AppleSpeechRecognizer?
     private var synthesizer: AppleSpeechSynthesizer?
+    private var outputDeviceUID: String?
     private var detector = VoiceActivityDetector(sensitivity: 0.5)
     private var startedAt: TimeInterval = 0
 
@@ -75,8 +77,15 @@ final class AudioCheckModel {
         await recognizer.stop()
     }
 
-    func speak(_ text: String, language: String) {
-        let synthesizer = synthesizer.flatMap { $0.language == language ? $0 : nil } ?? AppleSpeechSynthesizer(language: language)
+    func speak(_ text: String, language: String, outputDeviceUID: String?) {
+        if let synthesizer, synthesizer.language == language, self.outputDeviceUID == outputDeviceUID {
+            synthesizer.enqueue(text)
+            return
+        }
+        synthesizer?.stop()
+        player.setOutputDevice(uid: outputDeviceUID)
+        self.outputDeviceUID = outputDeviceUID
+        let synthesizer = AppleSpeechSynthesizer(language: language, player: player)
         self.synthesizer = synthesizer
         synthesizer.enqueue(text)
     }
@@ -153,7 +162,7 @@ struct AudioCheckView: View {
             .background(.background.secondary, in: .rect(cornerRadius: 6))
             HStack {
                 TextField("Phrase", text: $phrase)
-                Button("Speak") { model.speak(phrase, language: appState.settings.interviewLanguage) }
+                Button("Speak") { model.speak(phrase, language: appState.settings.interviewLanguage, outputDeviceUID: appState.settings.outputDeviceUID) }
                     .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if let errorMessage = model.errorMessage {

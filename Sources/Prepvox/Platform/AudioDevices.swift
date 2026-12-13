@@ -18,6 +18,8 @@ enum AudioDevices {
 
     static func defaultInputID() -> AudioDeviceID? { systemDevice(kAudioHardwarePropertyDefaultInputDevice) }
 
+    static func defaultOutputID() -> AudioDeviceID? { systemDevice(kAudioHardwarePropertyDefaultOutputDevice) }
+
     private static func devices(scope: AudioObjectPropertyScope) -> [AudioDevice] {
         allDeviceIDs()
             .filter { channelCount(of: $0, scope: scope) > 0 }
