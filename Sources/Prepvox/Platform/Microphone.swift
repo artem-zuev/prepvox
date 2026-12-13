@@ -95,13 +95,10 @@ final class Microphone: @unchecked Sendable {
     }
 
     private func applyInputDevice() {
-        guard let deviceUID, let unit = engine.inputNode.audioUnit,
-              var deviceID = AudioDevices.deviceID(uid: deviceUID) ?? AudioDevices.defaultInputID() else { return }
-        var currentID = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &currentID, &size)
-        guard currentID != deviceID else { return }
-        AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &deviceID, UInt32(MemoryLayout<AudioDeviceID>.size))
+        let unit = engine.inputNode.auAudioUnit
+        guard let deviceUID, let deviceID = AudioDevices.deviceID(uid: deviceUID) ?? AudioDevices.defaultInputID(),
+              unit.deviceID != deviceID else { return }
+        try? unit.setDeviceID(deviceID)
     }
 
     private func installTap(format: AVAudioFormat) {

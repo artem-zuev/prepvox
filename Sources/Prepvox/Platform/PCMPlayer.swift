@@ -1,24 +1,39 @@
 import AVFoundation
+import os
 
 final class PCMPlayer: @unchecked Sendable {
+    private static let logger = Logger(subsystem: "io.github.artem-zuev.prepvox", category: "audio")
+
     private let lock = NSLock()
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false)!
     private var converters: [AVAudioFormat: AVAudioConverter] = [:]
+    private var deviceUID: String?
+    private var configurationObserver: (any NSObjectProtocol)?
 
     init() {
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            self?.handleConfigurationChange()
+        }
+    }
+
+    deinit {
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+        }
     }
 
     func setOutputDevice(uid: String?) {
         lock.withLock {
+            deviceUID = uid
             node.stop()
             engine.stop()
-            guard let unit = engine.outputNode.audioUnit,
-                  var deviceID = uid.flatMap(AudioDevices.deviceID(uid:)) ?? AudioDevices.defaultOutputID() else { return }
-            AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &deviceID, UInt32(MemoryLayout<AudioDeviceID>.size))
+            applyOutputDevice()
         }
     }
 
@@ -40,9 +55,33 @@ final class PCMPlayer: @unchecked Sendable {
         }
     }
 
+    private func handleConfigurationChange() {
+        lock.withLock {
+            node.stop()
+            applyOutputDevice()
+        }
+    }
+
+    private func applyOutputDevice() {
+        let unit = engine.outputNode.auAudioUnit
+        guard let deviceID = deviceUID.flatMap(AudioDevices.deviceID(uid:)) ?? AudioDevices.defaultOutputID(),
+              unit.deviceID != deviceID else { return }
+        do {
+            try unit.setDeviceID(deviceID)
+        } catch {
+            Self.logger.error("Output device not applied: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     private func startEngineIfNeeded() -> Bool {
         guard !engine.isRunning else { return true }
-        return (try? engine.start()) != nil
+        do {
+            try engine.start()
+            return true
+        } catch {
+            Self.logger.error("Player engine failed to start: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
     }
 
     private func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
