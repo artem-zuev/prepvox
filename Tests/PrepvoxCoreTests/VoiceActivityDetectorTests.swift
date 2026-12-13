@@ -78,3 +78,14 @@ private func isClose(_ event: ListenerEvent, started: Double? = nil, stopped: Do
     #expect(started(sensitivity: 1.0))
     #expect(!started(sensitivity: 0.5))
 }
+
+@Test func exposesThresholdAfterCalibration() throws {
+    var detector = VoiceActivityDetector(sensitivity: 0.5)
+    for step in 0..<20 {
+        _ = detector.process(rms: 0.01, at: Double(step) * 0.05)
+        #expect(detector.threshold == nil)
+    }
+    _ = detector.process(rms: 0.01, at: 1.0)
+    let threshold = try #require(detector.threshold)
+    #expect(abs(threshold - 0.06) < 0.0001)
+}

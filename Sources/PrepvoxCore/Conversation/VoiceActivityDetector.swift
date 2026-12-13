@@ -10,7 +10,7 @@ public struct VoiceActivityDetector: Sendable {
     private var calibrationStart: TimeInterval?
     private var calibrationSum: Float = 0
     private var calibrationCount = 0
-    private var threshold: Float?
+    public private(set) var threshold: Float?
     private var loudSince: TimeInterval?
     private var lastLoud: TimeInterval = 0
     private var speaking = false

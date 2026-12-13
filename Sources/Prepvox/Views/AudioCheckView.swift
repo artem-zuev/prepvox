@@ -18,7 +18,7 @@ final class AudioCheckModel {
     private var detector = VoiceActivityDetector(sensitivity: 0.5)
     private var startedAt: TimeInterval = 0
 
-    func start(language: String, sensitivity: Double) async {
+    func start(language: String, sensitivity: Double, inputDeviceUID: String?) async {
         guard !isRunning else { return }
         let recognizer = AppleSpeechRecognizer(locale: Locale(identifier: language))
         self.recognizer = recognizer
@@ -51,6 +51,7 @@ final class AudioCheckModel {
             recognizer.setListening(true)
             startedAt = ProcessInfo.processInfo.systemUptime
             try microphone.start(
+                deviceUID: inputDeviceUID,
                 onBuffer: { recognizer.append($0) },
                 onLevel: { [weak self] rms in
                     let time = ProcessInfo.processInfo.systemUptime
@@ -126,7 +127,11 @@ struct AudioCheckView: View {
                         if model.isRunning {
                             await model.stop()
                         } else {
-                            await model.start(language: appState.settings.interviewLanguage, sensitivity: appState.settings.vadSensitivity)
+                            await model.start(
+                                language: appState.settings.interviewLanguage,
+                                sensitivity: appState.settings.vadSensitivity,
+                                inputDeviceUID: appState.settings.inputDeviceUID
+                            )
                         }
                     }
                 }

@@ -24,6 +24,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var interviewerPrompt = Prompts.defaultInterviewer
     public var elevenLabsVoiceId: String?
     public var appLanguage = AppLanguage.system
+    public var inputDeviceUID: String?
+    public var outputDeviceUID: String?
 
     public init() {}
 
@@ -42,5 +44,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         interviewerPrompt = try container.decodeIfPresent(String.self, forKey: .interviewerPrompt) ?? defaults.interviewerPrompt
         elevenLabsVoiceId = try container.decodeIfPresent(String.self, forKey: .elevenLabsVoiceId)
         appLanguage = try container.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? defaults.appLanguage
+        inputDeviceUID = try container.decodeIfPresent(String.self, forKey: .inputDeviceUID)
+        outputDeviceUID = try container.decodeIfPresent(String.self, forKey: .outputDeviceUID)
     }
 }

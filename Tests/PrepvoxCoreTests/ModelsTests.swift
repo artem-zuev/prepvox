@@ -66,6 +66,8 @@ import Testing
 @Test func settingsDecodeMissingKeysAsDefaults() throws {
     let empty = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
     #expect(empty == AppSettings())
+    #expect(empty.inputDeviceUID == nil)
+    #expect(empty.outputDeviceUID == nil)
     let partial = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"silenceToCommit":2.5}"#.utf8))
     var expected = AppSettings()
     expected.silenceToCommit = 2.5
@@ -77,6 +79,15 @@ import Testing
     settings.appLanguage = .english
     let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
     #expect(decoded.appLanguage == .english)
+}
+
+@Test func deviceSelectionRoundTrips() throws {
+    var settings = AppSettings()
+    settings.inputDeviceUID = "BuiltInMicrophoneDevice"
+    settings.outputDeviceUID = "BuiltInSpeakerDevice"
+    let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+    #expect(decoded.inputDeviceUID == "BuiltInMicrophoneDevice")
+    #expect(decoded.outputDeviceUID == "BuiltInSpeakerDevice")
 }
 
 @Test func appLanguageLocaleIdentifiers() {

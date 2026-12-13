@@ -11,7 +11,8 @@ final class Microphone: @unchecked Sendable {
 
     var onConfigurationChange: (@Sendable ((any Error)?) -> Void)?
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
+    private var deviceUID: String?
     private let recordingLock = NSLock()
     private var recordingFile: AVAudioFile?
     private var handlers: (buffer: BufferHandler, level: LevelHandler)?
@@ -26,8 +27,11 @@ final class Microphone: @unchecked Sendable {
         }
     }
 
-    func start(onBuffer: @escaping BufferHandler, onLevel: @escaping LevelHandler) throws {
+    func start(deviceUID: String?, onBuffer: @escaping BufferHandler, onLevel: @escaping LevelHandler) throws {
         stop()
+        engine = AVAudioEngine()
+        self.deviceUID = deviceUID
+        applyInputDevice()
         guard let format = usableInputFormat else { throw MicrophoneUnavailableError() }
         handlers = (onBuffer, onLevel)
         installTap(format: format)
@@ -90,6 +94,16 @@ final class Microphone: @unchecked Sendable {
         return format.channelCount > 0 && format.sampleRate > 0 ? format : nil
     }
 
+    private func applyInputDevice() {
+        guard let deviceUID, let unit = engine.inputNode.audioUnit,
+              var deviceID = AudioDevices.deviceID(uid: deviceUID) ?? AudioDevices.defaultInputID() else { return }
+        var currentID = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &currentID, &size)
+        guard currentID != deviceID else { return }
+        AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &deviceID, UInt32(MemoryLayout<AudioDeviceID>.size))
+    }
+
     private func installTap(format: AVAudioFormat) {
         guard let handlers else { return }
         engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
@@ -102,6 +116,7 @@ final class Microphone: @unchecked Sendable {
     private func restartAfterConfigurationChange() {
         guard isRunning else { return }
         engine.inputNode.removeTap(onBus: 0)
+        applyInputDevice()
         guard let format = usableInputFormat else {
             onConfigurationChange?(MicrophoneUnavailableError())
             return
