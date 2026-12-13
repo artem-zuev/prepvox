@@ -225,12 +225,19 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
 
     private func commit() {
         if request == nil { recognizer.commitSegment() }
-        if request?.text != liveAnswer {
+        if request.map({ Self.normalized($0.text) }) != Self.normalized(liveAnswer) {
             cancelRequest()
             sendAnswer()
         }
         committedAt = now()
         play()
+    }
+
+    private static func normalized(_ text: String) -> String {
+        text.lowercased()
+            .filter { $0.isLetter || $0.isNumber || $0.isWhitespace }
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
     }
 
     private func play() {

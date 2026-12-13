@@ -608,4 +608,22 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.history.messages.last?.content.hasPrefix("I am Alex\n\n<time>") == true)
         #expect(speech.enqueued.count == 3)
     }
+
+    @Test func commitKeepsPrefetchWhenOnlyPunctuationChanged() async throws {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.partial("i am alex"))
+        controller.handle(.voiceStopped(at: 11))
+        time = 12.0
+        controller.tick()
+        let speculative = try #require(llm.calls.first)
+        await settle()
+        controller.handle(.final("I am Alex.", words: []))
+        time = 14.1
+        controller.tick()
+        await settle()
+        #expect(llm.calls.count == 1)
+        #expect(!speculative.isCancelled)
+        #expect(controller.state == .thinking)
+    }
 }
