@@ -174,10 +174,10 @@ struct AudioPane: View {
         @Bindable var appState = appState
         Form {
             Section {
-                SettingsRow("Microphone", subtitle: subtitle(for: appState.settings.inputDeviceUID, in: model.inputs, defaultID: AudioDevices.defaultInputID()), systemImage: "mic.fill") {
+                SettingsRow("Microphone", subtitle: Self.deviceSubtitle(for: appState.settings.inputDeviceUID, in: model.inputs, defaultID: AudioDevices.defaultInputID()), systemImage: "mic.fill") {
                     devicePicker("Microphone", devices: model.inputs, selection: $appState.settings.inputDeviceUID)
                 }
-                SettingsRow("Speakers or headphones", subtitle: subtitle(for: appState.settings.outputDeviceUID, in: model.outputs, defaultID: AudioDevices.defaultOutputID()), systemImage: "speaker.wave.2.fill") {
+                SettingsRow("Speakers or headphones", subtitle: Self.deviceSubtitle(for: appState.settings.outputDeviceUID, in: model.outputs, defaultID: AudioDevices.defaultOutputID()), systemImage: "speaker.wave.2.fill") {
                     devicePicker("Speakers or headphones", devices: model.outputs, selection: $appState.settings.outputDeviceUID)
                 }
             } header: {
@@ -272,7 +272,7 @@ struct AudioPane: View {
         .background(.background.secondary, in: .rect(cornerRadius: 6))
     }
 
-    private func subtitle(for uid: String?, in devices: [AudioDevice], defaultID: AudioDeviceID?) -> LocalizedStringKey {
+    static func deviceSubtitle(for uid: String?, in devices: [AudioDevice], defaultID: AudioDeviceID?) -> LocalizedStringKey {
         if let uid {
             return devices.contains { $0.uid == uid } ? "Selected device" : "Not connected — using the system default"
         }
