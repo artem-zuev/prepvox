@@ -93,3 +93,32 @@ struct StatusBadge: View {
             .foregroundStyle(color)
     }
 }
+
+struct LevelMeter: View {
+    let level: Double
+    let threshold: Double?
+    let isSpeaking: Bool
+
+    static func scale(_ rms: Float) -> Double {
+        let db = 20 * log10(Double(max(rms, 0.000001)))
+        return min(max((db + 60) / 60, 0), 1)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule()
+                    .fill(isSpeaking ? Color.green : Color.accentColor.opacity(0.4))
+                    .frame(width: geometry.size.width * level)
+                if let threshold {
+                    Rectangle()
+                        .fill(.primary.opacity(0.6))
+                        .frame(width: 2)
+                        .offset(x: geometry.size.width * threshold - 1)
+                }
+            }
+        }
+        .frame(height: 8)
+    }
+}

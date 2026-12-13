@@ -7,7 +7,28 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     let name: String
 }
 
+final class AudioDevicesObservation {
+    private let block: AudioObjectPropertyListenerBlock
+    private var address: AudioObjectPropertyAddress
+
+    fileprivate init(address: AudioObjectPropertyAddress, block: @escaping AudioObjectPropertyListenerBlock) {
+        self.address = address
+        self.block = block
+    }
+
+    deinit {
+        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, block)
+    }
+}
+
 enum AudioDevices {
+    static func observeChanges(_ handler: @escaping @Sendable () -> Void) -> AudioDevicesObservation {
+        var address = propertyAddress(kAudioHardwarePropertyDevices)
+        let block: AudioObjectPropertyListenerBlock = { _, _ in handler() }
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, block)
+        return AudioDevicesObservation(address: address, block: block)
+    }
+
     static func inputs() -> [AudioDevice] { devices(scope: kAudioObjectPropertyScopeInput) }
 
     static func outputs() -> [AudioDevice] { devices(scope: kAudioObjectPropertyScopeOutput) }

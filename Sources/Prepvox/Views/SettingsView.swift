@@ -197,30 +197,6 @@ private struct PromptPane: View {
     }
 }
 
-private struct AudioPane: View {
-    @Environment(AppState.self) private var appState
-
-    var body: some View {
-        @Bindable var appState = appState
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    SettingsRow("Microphone sensitivity", subtitle: "Higher picks up quieter speech", systemImage: "mic") {
-                        Slider(value: $appState.settings.vadSensitivity, in: 0...1)
-                            .frame(width: 180)
-                    }
-                } header: {
-                    Text("Microphone")
-                }
-            }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .frame(height: 130)
-            AudioCheckView()
-        }
-    }
-}
-
 private struct ClaudePane: View {
     @Environment(AppState.self) private var appState
 
