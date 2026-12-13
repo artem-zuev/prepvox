@@ -5,6 +5,11 @@ public enum TimePhase: Equatable, Sendable { case normal, wrapUp, timeUp }
 public struct TimeNote: Equatable, Sendable {
     public var phase: TimePhase
     public var text: String
+
+    public init(phase: TimePhase, text: String) {
+        self.phase = phase
+        self.text = text
+    }
 }
 
 public struct InterviewClock: Sendable {
