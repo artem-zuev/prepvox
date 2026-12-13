@@ -244,7 +244,7 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.turns == turns)
     }
 
-    @Test func staleRevisionDropped() async throws {
+    @Test func cancelledStreamIgnored() async throws {
         let controller = await listeningController()
         say("I am Alex", from: 10, to: 11, controller)
         time = 12.0
@@ -508,5 +508,39 @@ private final class FakeLLM: InterviewerLLM {
         controller.tick()
         #expect(controller.state == .thinking)
         #expect(llm.calls.last?.messages.last?.content.hasPrefix("I am Alex and more\n\n") == true)
+    }
+
+    @Test func inFlightStaleDeltaDropped() async throws {
+        let controller = await listeningController()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 12.0
+        controller.tick()
+        let old = try #require(llm.calls.first)
+        await settle()
+        old.yield("Old. ")
+        controller.handle(.voiceStarted(at: 12.5))
+        controller.handle(.voiceStopped(at: 13))
+        time = 13.2
+        controller.candidateFinished()
+        await settle()
+        #expect(llm.calls.count == 2)
+        #expect(controller.state == .thinking)
+        #expect(speech.enqueued.count == 3)
+        try #require(llm.calls.last).yield("New. ")
+        await settle()
+        #expect(Array(speech.enqueued.dropFirst(3)) == ["New."])
+    }
+
+    @Test func staleOpeningCompletionIgnored() async {
+        let controller = makeController()
+        controller.start()
+        await settle()
+        speech.startPhrase(0)
+        controller.interrupt()
+        controller.handle(.voiceStarted(at: 1))
+        controller.handle(.final("Hi", words: []))
+        await settle()
+        #expect(controller.state == .listening)
+        #expect(controller.liveAnswer == "Hi")
     }
 }
