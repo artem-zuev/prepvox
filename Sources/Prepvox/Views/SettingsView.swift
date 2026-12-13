@@ -1,0 +1,106 @@
+import SwiftUI
+import PrepvoxCore
+
+struct SettingsView: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var appState = appState
+        TabView {
+            KeysSettingsTab()
+                .tabItem { Label("Keys", systemImage: "key") }
+            Form {
+                Picker("Plan & feedback", selection: $appState.settings.planModel) {
+                    ForEach(Self.models, id: \.self) { Text($0).tag($0) }
+                }
+                Picker("Interview", selection: $appState.settings.interviewModel) {
+                    ForEach(Self.models, id: \.self) { Text($0).tag($0) }
+                }
+            }
+            .formStyle(.grouped)
+            .tabItem { Label("Models", systemImage: "cpu") }
+            Form {
+                Picker("Interview language", selection: $appState.settings.interviewLanguage) {
+                    ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                }
+                Picker("Native language", selection: $appState.settings.nativeLanguage) {
+                    ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                }
+                Stepper("Duration: \(appState.settings.durationMinutes) min", value: $appState.settings.durationMinutes, in: 10...90, step: 5)
+                VStack(alignment: .leading) {
+                    Text("Silence before the turn ends: \(appState.settings.silenceToCommit.formatted(.number.precision(.fractionLength(1)))) s")
+                    Slider(value: $appState.settings.silenceToCommit, in: 1.5...5.0, step: 0.5)
+                }
+                VStack(alignment: .leading) {
+                    Text("Microphone sensitivity")
+                    Slider(value: $appState.settings.vadSensitivity, in: 0...1)
+                }
+                Toggle("Show translation", isOn: $appState.settings.showTranslation)
+            }
+            .formStyle(.grouped)
+            .tabItem { Label("Conversation", systemImage: "bubble.left.and.bubble.right") }
+            VStack(alignment: .leading) {
+                TextEditor(text: $appState.settings.interviewerPrompt)
+                    .font(.body.monospaced())
+                Button("Reset to default") {
+                    appState.settings.interviewerPrompt = Prompts.defaultInterviewer
+                }
+            }
+            .padding()
+            .tabItem { Label("Prompt", systemImage: "text.alignleft") }
+        }
+        .frame(width: 520, height: 420)
+    }
+
+    private static let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+}
+
+private struct KeysSettingsTab: View {
+    var body: some View {
+        Form {
+            KeyField(title: "Anthropic API key", account: "anthropic", optional: false)
+            KeyField(title: "ElevenLabs API key (optional)", account: "elevenlabs", optional: true)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct KeyField: View {
+    let title: String
+    let account: String
+    let optional: Bool
+
+    @State private var value = ""
+    @State private var status = ""
+
+    var body: some View {
+        Section(title) {
+            SecureField(title, text: $value)
+            HStack {
+                Button("Save & Check") { Task { await saveAndCheck() } }
+                Text(status).foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { value = Keychain.get(account) ?? "" }
+    }
+
+    private func saveAndCheck() async {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Keychain.set(trimmed.isEmpty ? nil : trimmed, for: account) else {
+            status = "Not saved to Keychain"
+            return
+        }
+        if trimmed.isEmpty && optional {
+            status = "Removed"
+            return
+        }
+        status = "Checking..."
+        let validator = KeyValidator()
+        let result = account == "anthropic" ? await validator.checkAnthropic(trimmed) : await validator.checkElevenLabs(trimmed)
+        switch result {
+        case .valid: status = "Valid"
+        case .invalid: status = "Invalid key"
+        case .unreachable(let reason): status = "Unreachable: \(reason)"
+        }
+    }
+}
