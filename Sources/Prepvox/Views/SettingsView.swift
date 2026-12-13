@@ -58,8 +58,8 @@ struct SettingsView: View {
 private struct KeysSettingsTab: View {
     var body: some View {
         Form {
-            KeyField(title: "Anthropic API key", account: "anthropic") { await KeyValidator().checkAnthropic($0) }
-            KeyField(title: "ElevenLabs API key (optional)", account: "elevenlabs") { await KeyValidator().checkElevenLabs($0) }
+            KeyField(title: "Anthropic API key", account: Keychain.anthropicAccount) { await KeyValidator().checkAnthropic($0) }
+            KeyField(title: "ElevenLabs API key (optional)", account: Keychain.elevenLabsAccount) { await KeyValidator().checkElevenLabs($0) }
         }
         .formStyle(.grouped)
     }

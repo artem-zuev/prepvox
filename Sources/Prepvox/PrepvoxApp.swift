@@ -57,6 +57,8 @@ struct PrepvoxApp: App {
         WindowGroup("Interview", id: "session", for: UUID.self) { $id in
             if let id { SessionView(interviewId: id) }
         }
+        .commandsRemoved()
+        .restorationBehavior(.disabled)
         .environment(appState)
         Settings { SettingsView().environment(appState) }
     }

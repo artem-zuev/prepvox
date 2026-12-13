@@ -1,6 +1,13 @@
 import SwiftUI
 import PrepvoxCore
 
+extension InterviewSetup {
+    var displayTitle: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Untitled" : trimmed
+    }
+}
+
 private extension InterviewStatus {
     var label: String {
         switch self {
@@ -21,7 +28,7 @@ struct InterviewListView: View {
         NavigationSplitView {
             List(appState.interviews, selection: $selection) { interview in
                 VStack(alignment: .leading) {
-                    Text(interview.setup.title.isEmpty ? "Untitled" : interview.setup.title)
+                    Text(interview.setup.displayTitle)
                     HStack {
                         Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
                         Spacer()
@@ -56,7 +63,7 @@ private struct InterviewDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(interview.setup.title.isEmpty ? "Untitled" : interview.setup.title)
+                Text(interview.setup.displayTitle)
                     .font(.title)
                 Text("\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage)), \(interview.setup.durationMinutes) min")
                 if interview.status == .interrupted {

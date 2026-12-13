@@ -5,6 +5,7 @@ struct SessionView: View {
     let interviewId: UUID
     @Environment(AppState.self) private var appState
     @State private var model: SessionModel?
+    @State private var attempt = 0
 
     var body: some View {
         Group {
@@ -15,7 +16,8 @@ struct SessionView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 420)
-        .task {
+        .navigationTitle(displayTitle)
+        .task(id: attempt) {
             let model = self.model ?? SessionModel(interviewId: interviewId, appState: appState)
             self.model = model
             await model.prepare()
@@ -27,9 +29,11 @@ struct SessionView: View {
         switch model.phase {
         case .preparing:
             ProgressView("Preparing your interview…")
+        case .missing:
+            Text("Interview not found").foregroundStyle(.secondary)
         case .ready(let openingLine):
             VStack(spacing: 16) {
-                Text(title).font(.headline)
+                Text(displayTitle).font(.headline)
                 Text(openingLine)
                     .font(.title2)
                     .multilineTextAlignment(.center)
@@ -42,14 +46,13 @@ struct SessionView: View {
         case .failed(let message):
             VStack(spacing: 12) {
                 Text(message).foregroundStyle(.red)
-                Button("Retry") { Task { await model.prepare() } }
+                Button("Retry") { attempt += 1 }
             }
             .padding()
         }
     }
 
-    private var title: String {
-        let title = appState.interviews.first(where: { $0.id == interviewId })?.setup.title ?? ""
-        return title.isEmpty ? "Untitled" : title
+    private var displayTitle: String {
+        appState.interviews.first(where: { $0.id == interviewId })?.setup.displayTitle ?? "Untitled"
     }
 }
