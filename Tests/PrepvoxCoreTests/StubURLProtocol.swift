@@ -29,8 +29,12 @@ final class StubURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        var logged = request
+        if logged.httpBody == nil, let stream = request.httpBodyStream {
+            logged.httpBody = Self.readAll(stream)
+        }
         let handler = Self.lock.withLock {
-            Self.storedRequests.append(request)
+            Self.storedRequests.append(logged)
             return Self.storedHandler
         }
         do {
@@ -45,4 +49,17 @@ final class StubURLProtocol: URLProtocol {
     }
 
     override func stopLoading() {}
+
+    private static func readAll(_ stream: InputStream) -> Data {
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
 }
