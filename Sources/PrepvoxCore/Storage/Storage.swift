@@ -38,6 +38,12 @@ public struct Storage: Sendable {
         interviewDirectory(interviewId).appendingPathComponent("answers/\(turnId).m4a")
     }
 
+    public static let sessionAudioFile = "answers/session.m4a"
+
+    public func sessionAudioURL(interviewId: UUID) -> URL {
+        interviewDirectory(interviewId).appendingPathComponent(Self.sessionAudioFile)
+    }
+
     public func loadSettings() -> AppSettings {
         guard let data = try? Data(contentsOf: settingsURL),
               let settings = try? JSONDecoder().decode(AppSettings.self, from: data)
