@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+swift build -c release --product Prepvox
+APP=build/Prepvox.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$(swift build -c release --show-bin-path)/Prepvox" "$APP/Contents/MacOS/Prepvox"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+codesign --force --sign - --entitlements Resources/Prepvox.entitlements "$APP"
+echo "$APP"
