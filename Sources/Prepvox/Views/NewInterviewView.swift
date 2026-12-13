@@ -37,33 +37,65 @@ struct NewInterviewView: View {
 
     var body: some View {
         Form {
-            TextField("Title", text: $title)
-            Section("Vacancy") {
-                TextEditor(text: $vacancy).frame(height: 160)
+            Section("Position") {
+                TextField("Title", text: $title, prompt: Text("e.g. Senior Backend Engineer at Lumora"))
             }
-            Section("Resume") {
-                TextEditor(text: $resume).frame(height: 200)
+            Section {
+                TextEditor(text: $vacancy)
+                    .frame(minHeight: 160)
+                    .scrollContentBackground(.hidden)
+            } header: {
+                Text("Vacancy")
+            } footer: {
+                Text("Paste the job description.")
             }
-            Picker("Interview language", selection: $interviewLanguage) {
-                ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+            Section {
+                TextEditor(text: $resume)
+                    .frame(minHeight: 200)
+                    .scrollContentBackground(.hidden)
+            } header: {
+                Text("Resume")
+            } footer: {
+                Text("Paste your resume as plain text.")
             }
-            Picker("Native language", selection: $nativeLanguage) {
-                ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+            Section("Interview") {
+                SettingsRow("Interview language", systemImage: "text.bubble") {
+                    Picker("Interview language", selection: $interviewLanguage) {
+                        ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+                SettingsRow("Native language", systemImage: "character.book.closed") {
+                    Picker("Native language", selection: $nativeLanguage) {
+                        ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+                SettingsRow("Length", systemImage: "clock") {
+                    Stepper("\(durationMinutes) min", value: $durationMinutes, in: 10...90, step: 5)
+                }
             }
-            Stepper("Duration: \(durationMinutes) min", value: $durationMinutes, in: 10...90, step: 5)
             if let error {
                 Text(error).foregroundStyle(.red)
             }
+        }
+        .formStyle(.grouped)
+        .safeAreaInset(edge: .bottom) {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Create") { create() }
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canCreate)
             }
+            .padding(16)
         }
-        .formStyle(.grouped)
-        .frame(minWidth: 560)
+        .frame(minWidth: 620, minHeight: 640)
     }
 
     private func create() {

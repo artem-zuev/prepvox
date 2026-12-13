@@ -16,32 +16,55 @@ struct InterviewListView: View {
     var body: some View {
         NavigationSplitView {
             List(appState.interviews, selection: $selection) { interview in
-                VStack(alignment: .leading) {
-                    Text(interview.setup.displayTitle)
-                    HStack {
-                        Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
-                        Spacer()
-                        StatusBadge(status: interview.status)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
+                InterviewRow(interview: interview)
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+            .navigationSplitViewColumnWidth(min: 240, ideal: 280)
+            .toolbar {
+                Button("New Interview", systemImage: "plus") { showingNew = true }
+            }
         } detail: {
             if let interview = appState.interviews.first(where: { $0.id == selection }) {
                 InterviewDetailView(interview: interview)
+            } else if appState.interviews.isEmpty {
+                ContentUnavailableView {
+                    Label("No interviews yet", systemImage: "mic.badge.plus")
+                } description: {
+                    Text("Create an interview from a vacancy and your resume.")
+                } actions: {
+                    Button("Create interview") { showingNew = true }
+                        .buttonStyle(.borderedProminent)
+                }
             } else {
-                ContentUnavailableView("No interview selected", systemImage: "mic")
+                ContentUnavailableView("Select an interview", systemImage: "sidebar.left")
             }
-        }
-        .toolbar {
-            Button("New Interview", systemImage: "plus") { showingNew = true }
         }
         .sheet(isPresented: $showingNew) {
             NewInterviewView(settings: appState.settings) { selection = $0.id }
         }
-        .frame(minWidth: 800, minHeight: 500)
+        .frame(minWidth: 960, minHeight: 620)
+    }
+}
+
+private struct InterviewRow: View {
+    let interview: Interview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(interview.setup.displayTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer()
+                StatusBadge(status: interview.status)
+            }
+            Text("\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage)) · \(interview.setup.durationMinutes) min")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -51,30 +74,91 @@ private struct InterviewDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(interview.setup.displayTitle)
-                    .font(.title)
-                Text("\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage)), \(interview.setup.durationMinutes) min")
-                StatusBadge(status: interview.status)
-                if interview.status == .draft {
-                    Button("Start") { openWindow(id: "session", value: interview.id) }
-                }
-                textSection("Vacancy", interview.setup.vacancy)
-                textSection("Resume", interview.setup.resume)
+            VStack(spacing: 16) {
+                header
+                TextCard(title: "Vacancy", systemImage: "briefcase", text: interview.setup.vacancy)
+                TextCard(title: "Resume", systemImage: "person.text.rectangle", text: interview.setup.resume)
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 820)
+            .padding(24)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private func textSection(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
+    private var header: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(interview.setup.displayTitle)
+                    .font(.title.bold())
+                HStack(spacing: 14) {
+                    chip(systemImage: "globe", tint: .blue, text: "\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage))")
+                    chip(systemImage: "clock", tint: .orange, text: "\(interview.setup.durationMinutes) min")
+                    StatusBadge(status: interview.status)
+                }
+                Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                statusAction
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusAction: some View {
+        switch interview.status {
+        case .draft:
+            openButton("Start interview")
+        case .inProgress:
+            openButton("Open interview")
+        case .interrupted:
+            Label("This interview was interrupted. Feedback on the recorded part will be available soon.", systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .foregroundStyle(.orange)
+        case .finished:
+            Label("Finished", systemImage: "checkmark.seal")
+                .foregroundStyle(.green)
+        }
+    }
+
+    private func openButton(_ title: LocalizedStringKey) -> some View {
+        Button { openWindow(id: "session", value: interview.id) } label: {
+            Label(title, systemImage: "play.fill")
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+    }
+
+    private func chip(systemImage: String, tint: Color, text: String) -> some View {
+        HStack(spacing: 6) {
+            IconTile(systemImage: systemImage, tint: tint, size: 22)
             Text(text)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
-            .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
+        }
+    }
+}
+
+private struct TextCard: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let text: String
+    @State private var expanded = false
+
+    private var isLong: Bool { text.count > 600 }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Label(title, systemImage: systemImage)
+                    .font(.headline)
+                Text(text)
+                    .font(.body)
+                    .lineSpacing(3)
+                    .lineLimit(isLong && !expanded ? 12 : nil)
+                    .textSelection(.enabled)
+                if isLong {
+                    Button(expanded ? "Show less" : "Show more") { expanded.toggle() }
+                        .buttonStyle(.link)
+                }
+            }
         }
     }
 }
