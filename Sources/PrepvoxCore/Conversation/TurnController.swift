@@ -85,7 +85,13 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         guard state != .idle, state != .finished else { return }
         switch event {
         case .voiceStarted(let at):
-            guard state == .listening else { return }
+            if state == .listening {
+                cancelRequest()
+            } else if awaitingAudio {
+                resumeListening()
+            } else {
+                return
+            }
             voiceActive = true
             answerStartedAt = answerStartedAt ?? at
         case .voiceStopped(let at):
@@ -111,7 +117,11 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         if silence >= silenceToCommit { commit() }
     }
 
-    public func candidateFinished() {}
+    public func candidateFinished() {
+        guard state == .listening else { return }
+        commit()
+    }
+
     public func interrupt() {}
     public func endInterview() {}
     public func retry() {}
@@ -135,6 +145,25 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
             } catch {
             }
         }
+    }
+
+    private var awaitingAudio: Bool {
+        (state == .thinking || state == .speaking) && request != nil && candidateTurn == nil
+    }
+
+    private func resumeListening() {
+        cancelRequest()
+        if !phrases.isEmpty { speech.stop() }
+        committedAt = nil
+        recognizer.setListening(true)
+        state = .listening
+    }
+
+    private func cancelRequest() {
+        revision += 1
+        request?.task?.cancel()
+        request = nil
+        prefetchStarted = false
     }
 
     private func received(_ delta: String, revision expected: Int) {

@@ -183,4 +183,105 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.turns[2].endedAt == 17)
         #expect(controller.history.messages.last == Message(role: .assistant, content: "Nice to meet you. What do you do now?"))
     }
+
+    @Test func resumeDuringPrefetchCancelsAndMerges() async throws {
+        let controller = await listeningController()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 12.0
+        controller.tick()
+        let first = try #require(llm.calls.first)
+        await settle()
+        controller.handle(.voiceStarted(at: 12.5))
+        await settle()
+        #expect(first.isCancelled)
+        #expect(controller.state == .listening)
+        controller.handle(.final("more", words: []))
+        controller.handle(.voiceStopped(at: 13))
+        time = 14.0
+        controller.tick()
+        #expect(llm.calls.count == 2)
+        #expect(recognizer.commits == 2)
+        let second = try #require(llm.calls.last?.messages.last)
+        #expect(second.content.hasPrefix("I am Alex more\n\n<time>"))
+        #expect(controller.state == .listening)
+        time = 16.0
+        controller.tick()
+        #expect(controller.state == .thinking)
+        #expect(llm.calls.count == 2)
+    }
+
+    @Test func resumeAfterCommitBeforeAudio() async throws {
+        let (controller, first) = try await committedController()
+        #expect(controller.state == .thinking)
+        let turns = controller.turns
+        let history = controller.history
+        await settle()
+        controller.handle(.voiceStarted(at: 14.3))
+        await settle()
+        #expect(first.isCancelled)
+        #expect(controller.state == .listening)
+        #expect(recognizer.listening.last == true)
+        #expect(controller.history == history)
+        #expect(controller.turns == turns)
+        #expect(controller.liveAnswer == "I am Alex")
+        #expect(speech.stops == 0)
+
+        controller.handle(.final("and Bob", words: []))
+        controller.handle(.voiceStopped(at: 15))
+        time = 17.1
+        controller.tick()
+        let second = try #require(llm.calls.last)
+        #expect(second.messages.last?.content.hasPrefix("I am Alex and Bob\n\n<time>") == true)
+        second.yield("Hi Bob. ")
+        await settle()
+        #expect(controller.state == .speaking)
+        controller.handle(.voiceStarted(at: 17.3))
+        await settle()
+        #expect(second.isCancelled)
+        #expect(speech.stops == 1)
+        #expect(controller.state == .listening)
+        #expect(controller.history == history)
+        #expect(controller.turns == turns)
+    }
+
+    @Test func staleRevisionDropped() async throws {
+        let controller = await listeningController()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 12.0
+        controller.tick()
+        let old = try #require(llm.calls.first)
+        old.yield("Old. ")
+        await settle()
+        controller.handle(.voiceStarted(at: 12.5))
+        controller.handle(.voiceStopped(at: 13))
+        time = 15.1
+        controller.tick()
+        await settle()
+        old.yield("Older. ")
+        old.finish()
+        await settle()
+        #expect(llm.calls.count == 2)
+        #expect(speech.enqueued.count == 3)
+        #expect(controller.state == .thinking)
+        #expect(controller.history.messages.count == 2)
+        #expect(controller.turns.count == 1)
+    }
+
+    @Test func finishedButtonCommitsImmediately() async throws {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.partial("Short answer"))
+        time = 10.2
+        controller.candidateFinished()
+        #expect(recognizer.commits == 1)
+        #expect(llm.calls.count == 1)
+        let call = try #require(llm.calls.first)
+        #expect(call.messages.last?.content.hasPrefix("Short answer\n\n<time>") == true)
+        #expect(controller.state == .thinking)
+        #expect(recognizer.listening.last == false)
+        call.yield("Got it. Next")
+        await settle()
+        #expect(Array(speech.enqueued.dropFirst(3)) == ["Got it."])
+        #expect(controller.state == .speaking)
+    }
 }
