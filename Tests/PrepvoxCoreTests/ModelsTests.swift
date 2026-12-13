@@ -1,4 +1,56 @@
+import Foundation
 import Testing
 @testable import PrepvoxCore
 
-@Test func packageBuilds() { #expect(AppSettings.self == AppSettings.self) }
+@Test func planDecodesSnakeCase() throws {
+    let json = #"{"blocks":[{"title":"Intro","goal":"g","minutes":5,"sample_questions":["Tell me about yourself"]}],"opening_line":"Hi!"}"#
+    let plan = try JSONDecoder().decode(InterviewPlan.self, from: Data(json.utf8))
+    #expect(plan.openingLine == "Hi!")
+    #expect(plan.blocks[0].sampleQuestions.count == 1)
+}
+
+@Test func feedbackDecodesSnakeCase() throws {
+    let json = #"{"summary":"s","strengths":["a"],"focus_areas":["f1","f2"],"items":[{"turn_id":3,"quote":"q","category":"possible_pronunciation","issue":"i","better_version":"b","explanation":"e"}]}"#
+    let report = try JSONDecoder().decode(FeedbackReport.self, from: Data(json.utf8))
+    #expect(report.items[0].category == .possiblePronunciation)
+    #expect(report.items[0].betterVersion == "b")
+    #expect(report.items[0].turnId == 3)
+    #expect(report.focusAreas == ["f1", "f2"])
+}
+
+@Test func interviewRoundTrip() throws {
+    let plan = InterviewPlan(
+        blocks: [PlanBlock(title: "Intro", goal: "g", minutes: 5, sampleQuestions: ["q"])],
+        openingLine: "Hi!"
+    )
+    let turns = [
+        Turn(id: 1, speaker: .interviewer, text: "Hello", translation: "Привет", startedAt: 0, endedAt: 2, interrupted: false, audioFile: nil, words: nil, timings: nil),
+        Turn(
+            id: 2, speaker: .candidate, text: "Hi", translation: nil, startedAt: 2, endedAt: 3, interrupted: true,
+            audioFile: "turn-2.wav",
+            words: [TimedWord(text: "Hi", start: 2.0, end: 2.5, confidence: 0.9)],
+            timings: TurnTimings(lastVoiceAt: 2.5, finalTextAt: 2.75, firstTokenAt: 3.0, firstAudioAt: 3.25)
+        ),
+    ]
+    let original = Interview(
+        id: UUID(),
+        createdAt: Date(timeIntervalSince1970: 1_700_000_000),
+        setup: InterviewSetup(title: "t", vacancy: "v", resume: "r", interviewLanguage: "en-US", nativeLanguage: "ru", durationMinutes: 30),
+        status: .inProgress,
+        plan: plan,
+        turns: turns,
+        report: nil
+    )
+    let decoded = try JSONDecoder().decode(Interview.self, from: JSONEncoder().encode(original))
+    #expect(decoded.turns == original.turns)
+    #expect(decoded.plan == original.plan)
+    #expect(decoded.setup == original.setup)
+    #expect(decoded.status == .inProgress)
+}
+
+@Test func settingsDefaults() {
+    let settings = AppSettings()
+    #expect(settings.silenceToCommit == 3.0)
+    #expect(settings.interviewModel == "claude-sonnet-5-5")
+    #expect(settings.planModel == "claude-opus-5-5")
+}
