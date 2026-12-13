@@ -11,7 +11,7 @@ public struct Message: Codable, Equatable, Sendable {
     }
 }
 
-public indirect enum JSONValue: Encodable, Equatable, Sendable,
+public enum JSONValue: Encodable, Equatable, Sendable,
     ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral,
     ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral {
     case object([String: JSONValue])
@@ -27,7 +27,7 @@ public indirect enum JSONValue: Encodable, Equatable, Sendable,
     public init(booleanLiteral value: Bool) { self = .bool(value) }
     public init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
     public init(dictionaryLiteral elements: (String, JSONValue)...) {
-        self = .object(Dictionary(elements, uniquingKeysWith: { _, last in last }))
+        self = .object(Dictionary(uniqueKeysWithValues: elements))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -97,7 +97,7 @@ public struct MessageRequest: Encodable, Sendable {
             let config = OutputConfig(effort: effort, format: jsonSchema.map { OutputConfig.Format(schema: $0) })
             try container.encode(config, forKey: .outputConfig)
         }
-        if thinkingBetweenTools {
+        if thinkingBetweenTools && model.hasPrefix("claude-sonnet-5-5") {
             try container.encode(TypeTag(type: "between_tools"), forKey: .thinking)
         }
         try container.encode(TypeTag(type: "ephemeral"), forKey: .cacheControl)

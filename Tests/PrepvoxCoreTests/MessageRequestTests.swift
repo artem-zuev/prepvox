@@ -15,6 +15,7 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
         messages: [
             Message(role: .user, content: "u"),
             Message(role: .assistant, content: "a"),
+            Message(role: .user, content: "u2"),
             Message(role: .system, content: "s"),
         ],
         effort: "low",
@@ -32,7 +33,7 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
     #expect(json["max_tokens"] as? Int == 1024)
     #expect(json["system"] as? String == "S")
     #expect(json["model"] as? String == "claude-sonnet-5-5")
-    #expect((json["messages"] as? [[String: Any]])?.count == 3)
+    #expect((json["messages"] as? [[String: Any]])?.count == 4)
 }
 
 @Test func encodesPlanRequest() throws {
@@ -55,10 +56,10 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
     let request = MessageRequest(
         model: "claude-sonnet-5-5",
         maxTokens: 10,
-        messages: [Message(role: .system, content: "note")]
+        messages: [Message(role: .user, content: "hi"), Message(role: .system, content: "note")]
     )
     let messages = try #require(try encoded(request)["messages"] as? [[String: String]])
-    #expect(messages == [["role": "system", "content": "note"]])
+    #expect(messages.last == ["role": "system", "content": "note"])
 }
 
 @Test func omitsOptionalKeys() throws {
@@ -80,4 +81,39 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
         messages: [Message(role: .user, content: "hi")]
     )
     #expect(try encoded(request)["fallbacks"] == nil)
+}
+
+@Test(arguments: ["claude-opus-5-5", "claude-haiku-5-5"])
+func thinkingBetweenToolsIsSonnetOnly(model: String) throws {
+    let request = MessageRequest(
+        model: model,
+        maxTokens: 10,
+        messages: [Message(role: .user, content: "hi")],
+        thinkingBetweenTools: true
+    )
+    #expect(try encoded(request)["thinking"] == nil)
+}
+
+@Test func encodesJSONValueKinds() throws {
+    let schema: JSONValue = [
+        "flag": true,
+        "count": 1,
+        "ratio": 0.5,
+        "nothing": .null,
+        "items": [["name": "a"], ["name": "b"]],
+    ]
+    let request = MessageRequest(
+        model: "claude-opus-5-5",
+        maxTokens: 10,
+        messages: [Message(role: .user, content: "hi")],
+        jsonSchema: schema
+    )
+    let output = try #require(try encoded(request)["output_config"] as? [String: Any])
+    let parsed = try #require((output["format"] as? [String: Any])?["schema"] as? [String: Any])
+    #expect(parsed["flag"] as? Bool == true)
+    #expect(parsed["count"] as? Int == 1)
+    #expect(parsed["ratio"] as? Double == 0.5)
+    #expect(parsed["nothing"] is NSNull)
+    let items = try #require(parsed["items"] as? [[String: String]])
+    #expect(items == [["name": "a"], ["name": "b"]])
 }

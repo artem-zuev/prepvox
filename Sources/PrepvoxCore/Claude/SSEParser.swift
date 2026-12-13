@@ -32,7 +32,8 @@ public enum SSEParser {
         }
 
         struct StreamError: Decodable {
-            var message: String
+            var type: String?
+            var message: String?
         }
     }
 
@@ -51,9 +52,10 @@ public enum SSEParser {
             guard payload.delta?.type == "text_delta", let text = payload.delta?.text else { return nil }
             return .textDelta(text)
         case "message_delta":
-            return .stop(reason: payload.delta?.stopReason)
+            guard let reason = payload.delta?.stopReason else { return nil }
+            return .stop(reason: reason)
         case "error":
-            throw ClaudeError.stream(payload.error?.message ?? "")
+            throw ClaudeError.stream("\(payload.error?.type ?? "error"): \(payload.error?.message ?? "")")
         default:
             return nil
         }
