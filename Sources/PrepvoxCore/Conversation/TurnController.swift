@@ -150,6 +150,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
 
     public func retry() {
         guard case .paused = state, let request else { return }
+        if candidateTurn == nil { recognizer.setListening(true) }
         send(Request(text: request.text, note: request.note, messages: request.messages))
         play()
     }
@@ -184,7 +185,6 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         if !phrases.isEmpty { speech.stop() }
         committedAt = nil
         lastVoiceStoppedAt = nil
-        recognizer.setListening(true)
         state = .listening
     }
 
@@ -225,7 +225,6 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
             cancelRequest()
             sendAnswer()
         }
-        recognizer.setListening(false)
         committedAt = now()
         play()
     }
@@ -277,6 +276,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
 
     private func becameAudible() {
         guard interviewerTurn == nil, let request else { return }
+        recognizer.setListening(false)
         let time = now()
         if candidateTurn == nil {
             history.appendCandidate(request.text, note: request.note)
