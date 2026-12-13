@@ -122,9 +122,25 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         commit()
     }
 
-    public func interrupt() {}
+    public func interrupt() {
+        if awaitingAudio {
+            resumeListening()
+            return
+        }
+        guard state == .speaking || state == .thinking, let interviewerTurn else { return }
+        cancelRequest()
+        speech.stop()
+        closeInterrupted(interviewerTurn)
+        if candidateTurn != nil { history.appendInterviewer(turns[interviewerTurn].text, interrupted: true) }
+        beginListening()
+    }
+
     public func endInterview() {}
-    public func retry() {}
+    public func retry() {
+        guard case .paused = state, let request else { return }
+        send(Request(text: request.text, note: request.note, messages: request.messages))
+        play()
+    }
 
     private func sendAnswer() {
         recognizer.commitSegment()
@@ -143,6 +159,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
                 for try await delta in stream { self?.received(delta, revision: expected) }
                 self?.streamFinished(revision: expected)
             } catch {
+                self?.streamFailed(error, revision: expected)
             }
         }
     }
@@ -177,6 +194,17 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         guard expected == revision, request != nil else { return }
         request?.streamDone = true
         if committedAt != nil { finishStream() }
+    }
+
+    private func streamFailed(_ error: Error, revision expected: Int) {
+        guard expected == revision, request != nil else { return }
+        guard committedAt != nil else {
+            request = nil
+            return
+        }
+        if !phrases.isEmpty { speech.stop() }
+        recognizer.setListening(false)
+        state = .paused(error.localizedDescription)
     }
 
     private func commit() {
@@ -252,6 +280,12 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
                           timings: TurnTimings(lastVoiceAt: lastVoiceStoppedAt, finalTextAt: committedAt, firstTokenAt: nil, firstAudioAt: nil)))
     }
 
+    private func closeInterrupted(_ turn: Int) {
+        turns[turn].text = phrases.prefix(spoken).joined(separator: " ")
+        turns[turn].endedAt = now()
+        turns[turn].interrupted = true
+    }
+
     private func openingPlayed() {
         if let interviewerTurn { turns[interviewerTurn].endedAt = now() }
         beginListening()
@@ -266,7 +300,12 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
             turns[interviewerTurn].endedAt = now()
         }
         history.appendInterviewer(reply, interrupted: false)
-        beginListening()
+        if request.note.phase == .timeUp {
+            recognizer.setListening(false)
+            state = .finished
+        } else {
+            beginListening()
+        }
     }
 
     private func beginListening() {

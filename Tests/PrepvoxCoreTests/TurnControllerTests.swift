@@ -284,4 +284,108 @@ private final class FakeLLM: InterviewerLLM {
         #expect(Array(speech.enqueued.dropFirst(3)) == ["Got it."])
         #expect(controller.state == .speaking)
     }
+
+    @Test func interruptTruncatesHistory() async throws {
+        let (controller, call) = try await committedController()
+        call.yield("First point. Second point. Third point.")
+        call.finish()
+        await settle()
+        #expect(Array(speech.enqueued.dropFirst(3)) == ["First point.", "Second point.", "Third point."])
+        speech.startPhrase(3)
+        speech.startPhrase(4)
+        time = 16
+        controller.interrupt()
+        await settle()
+        #expect(speech.stops == 1)
+        #expect(controller.history.messages.last == Message(role: .assistant, content: "First point. Second point. [interrupted by the candidate]"))
+        let turn = try #require(controller.turns.last)
+        #expect(turn.speaker == .interviewer)
+        #expect(turn.interrupted)
+        #expect(turn.text == "First point. Second point.")
+        #expect(turn.endedAt == 16)
+        #expect(controller.state == .listening)
+        #expect(recognizer.listening.last == true)
+        #expect(controller.liveAnswer == "")
+    }
+
+    @Test func interruptOpeningKeepsHistory() async {
+        let controller = makeController()
+        controller.start()
+        speech.startPhrase(0)
+        controller.interrupt()
+        await settle()
+        #expect(speech.stops == 1)
+        #expect(controller.turns.map(\.text) == ["Hello!"])
+        #expect(controller.turns.first?.interrupted == true)
+        #expect(controller.history == ConversationHistory(openingLine: opening))
+        #expect(controller.state == .listening)
+    }
+
+    @Test func wrapUpAndTimeUp() async throws {
+        let controller = await listeningController(minutes: 10)
+        say("My last project", from: 530, to: 538, controller)
+        time = 540
+        controller.candidateFinished()
+        let wrapUp = try #require(llm.calls.last)
+        #expect(wrapUp.messages.last?.content.contains("Move to your closing question.") == true)
+        wrapUp.yield("Any questions for me?")
+        wrapUp.finish()
+        await settle()
+        speech.startPhrase(3)
+        await finishSpeech()
+        #expect(controller.state == .listening)
+
+        say("No, thanks", from: 600, to: 603, controller)
+        time = 605
+        controller.candidateFinished()
+        let timeUp = try #require(llm.calls.last)
+        #expect(llm.calls.count == 2)
+        #expect(timeUp.messages.last?.content.contains("Time is up") == true)
+        timeUp.yield("Thank you, goodbye.")
+        timeUp.finish()
+        await settle()
+        speech.startPhrase(4)
+        await finishSpeech()
+        #expect(controller.state == .finished)
+        #expect(recognizer.listening.last == false)
+        #expect(controller.history.messages.last == Message(role: .assistant, content: "Thank you, goodbye."))
+        #expect(controller.turns.map(\.speaker) == [.interviewer, .candidate, .interviewer, .candidate, .interviewer])
+    }
+
+    @Test func llmErrorAfterCommitPausesAndRetryResumes() async throws {
+        let (controller, failed) = try await committedController()
+        await settle()
+        failed.fail(Failure())
+        await settle()
+        #expect(controller.state == .paused("Network is down"))
+        #expect(recognizer.listening.last == false)
+        #expect(controller.history.messages.count == 2)
+        controller.retry()
+        #expect(llm.calls.count == 2)
+        let retried = try #require(llm.calls.last)
+        #expect(retried.messages == failed.messages)
+        #expect(controller.state == .thinking)
+        retried.yield("Sorry about that. ")
+        await settle()
+        #expect(Array(speech.enqueued.dropFirst(3)) == ["Sorry about that."])
+        #expect(controller.state == .speaking)
+    }
+
+    @Test func speculativeErrorIsDroppedSilently() async throws {
+        let controller = await listeningController()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 12.0
+        controller.tick()
+        try #require(llm.calls.first).fail(Failure())
+        await settle()
+        time = 12.5
+        controller.tick()
+        #expect(controller.state == .listening)
+        #expect(llm.calls.count == 1)
+        time = 13.1
+        controller.tick()
+        #expect(controller.state == .thinking)
+        #expect(llm.calls.count == 2)
+        #expect(recognizer.commits == 2)
+    }
 }
