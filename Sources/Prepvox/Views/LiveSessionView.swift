@@ -5,6 +5,13 @@ func clockText(_ seconds: Int) -> String {
     Duration.seconds(max(0, seconds)).formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
 }
 
+private extension TurnController {
+    var displayState: TurnState {
+        guard state == .speaking, let last = turns.last, last.speaker == .interviewer, !last.text.isEmpty, !liveAnswer.isEmpty else { return state }
+        return .thinking
+    }
+}
+
 struct LiveSessionView: View {
     let model: SessionModel
     let controller: TurnController
@@ -31,7 +38,7 @@ struct LiveSessionView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 12) {
-                InterviewerAvatar(speaking: controller.state == .speaking)
+                InterviewerAvatar(speaking: controller.displayState == .speaking)
                 Text("Interviewer").font(.title3.weight(.semibold))
                 if let status {
                     HStack(spacing: 6) {
@@ -69,7 +76,7 @@ struct LiveSessionView: View {
     }
 
     private var status: (title: LocalizedStringKey, color: Color)? {
-        switch controller.state {
+        switch controller.displayState {
         case .speaking: ("Speaking", .blue)
         case .listening: ("Listening", .green)
         case .thinking: ("Thinking…", .orange)
@@ -80,7 +87,7 @@ struct LiveSessionView: View {
 
     @ViewBuilder
     private var subtitles: some View {
-        switch controller.state {
+        switch controller.displayState {
         case .speaking:
             Text(controller.currentPhrase)
         case .listening, .thinking:
@@ -105,7 +112,7 @@ struct LiveSessionView: View {
     }
 
     private var youTile: some View {
-        let speaking = controller.state == .speaking
+        let speaking = controller.displayState == .speaking
         return VStack(alignment: .leading, spacing: 8) {
             Text("You").font(.headline)
             LevelBars(level: speaking ? 0 : model.level, active: !speaking && model.voiceActive)
@@ -122,7 +129,7 @@ struct LiveSessionView: View {
     }
 
     private var hint: String? {
-        switch controller.state {
+        switch controller.displayState {
         case .speaking:
             String(localized: "Mic is off while the interviewer speaks")
         case .listening:
@@ -141,7 +148,7 @@ struct LiveSessionView: View {
                 .keyboardShortcut(.space, modifiers: [])
                 .disabled(controller.state != .listening)
             Button("Interrupt") { controller.interrupt() }
-                .disabled(controller.state != .speaking)
+                .disabled(controller.displayState != .speaking)
             Button("End interview", role: .destructive) { confirmingEnd = true }
                 .tint(.red)
         }
@@ -228,7 +235,7 @@ private struct TranscriptView: View {
                             Text(text(for: turn)).textSelection(.enabled)
                         }
                     }
-                    if controller.state == .listening || controller.state == .thinking {
+                    if controller.displayState == .listening || controller.displayState == .thinking {
                         VStack(alignment: .leading, spacing: 4) {
                             caption(for: .candidate, at: controller.turns.last?.endedAt ?? 0)
                             TimelineView(.periodic(from: .now, by: 0.5)) { context in
