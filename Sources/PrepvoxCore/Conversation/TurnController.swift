@@ -281,7 +281,8 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         interviewerTurn = turns.count
         turns.append(Turn(id: turns.count, speaker: .interviewer, text: "", translation: nil, startedAt: time, endedAt: time,
                           interrupted: false, audioFile: nil, words: nil,
-                          timings: TurnTimings(lastVoiceAt: nil, finalTextAt: nil, firstTokenAt: request.firstTokenAt, firstAudioAt: time)))
+                          timings: TurnTimings(lastVoiceAt: lastVoiceStoppedAt, finalTextAt: committedAt,
+                                               firstTokenAt: request.firstTokenAt, firstAudioAt: time)))
     }
 
     private func recordCandidateTurn(at time: TimeInterval) {

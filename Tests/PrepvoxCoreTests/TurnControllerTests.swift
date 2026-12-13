@@ -170,7 +170,7 @@ private final class FakeLLM: InterviewerLLM {
         #expect(candidate.endedAt == 11)
         #expect(candidate.timings == TurnTimings(lastVoiceAt: 11, finalTextAt: 14.1, firstTokenAt: nil, firstAudioAt: nil))
         #expect(controller.turns[2].startedAt == 14.4)
-        #expect(controller.turns[2].timings == TurnTimings(lastVoiceAt: nil, finalTextAt: nil, firstTokenAt: 12.5, firstAudioAt: 14.4))
+        #expect(controller.turns[2].timings == TurnTimings(lastVoiceAt: 11, finalTextAt: 14.1, firstTokenAt: 12.5, firstAudioAt: 14.4))
         speech.startPhrase(4)
         #expect(controller.currentPhrase == "What do you do now?")
         time = 17
