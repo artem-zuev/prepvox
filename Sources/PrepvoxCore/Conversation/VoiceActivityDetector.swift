@@ -27,6 +27,11 @@ public struct VoiceActivityDetector: Sendable {
         if threshold != nil { threshold = computedThreshold() }
     }
 
+    public mutating func resetVoice() {
+        speaking = false
+        loudSince = nil
+    }
+
     private func computedThreshold() -> Float {
         max(noiseFloor * Float(2 + 8 * (1 - sensitivity)), thresholdFloor)
     }

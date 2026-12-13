@@ -112,3 +112,23 @@ private func isClose(_ event: ListenerEvent, started: Double? = nil, stopped: Do
     _ = early.process(rms: 0.01, at: 1.0)
     #expect(abs(try #require(early.threshold) - 0.02) < 0.0001)
 }
+
+@Test func resetVoiceAllowsNewVoiceStarted() throws {
+    var detector = VoiceActivityDetector(sensitivity: 0.5)
+    var emitted: [(Double, ListenerEvent)] = []
+    var threshold: Float?
+    for step in 0...60 {
+        let time = Double(step) * 0.05
+        if step == 40 {
+            threshold = detector.threshold
+            detector.resetVoice()
+        }
+        let rms: Float = time < 1.0 - 0.0001 ? 0.01 : 0.2
+        if let event = detector.process(rms: rms, at: time) { emitted.append((time, event)) }
+    }
+    #expect(emitted.count == 2)
+    #expect(isClose(emitted[0].1, started: 1.0))
+    #expect(isClose(emitted[1].1, started: 2.0))
+    #expect(abs(try #require(emitted.last).0 - 2.1) < 0.001)
+    #expect(detector.threshold == threshold)
+}
