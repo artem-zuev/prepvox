@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreAudio
 import PrepvoxCore
 
 @Observable @MainActor
@@ -139,12 +140,18 @@ final class AudioTestModel {
         }
     }
 
+    private static func hasContent(_ text: String) -> Bool {
+        text.contains { $0.isLetter || $0.isNumber }
+    }
+
     private func handle(_ event: ListenerEvent) {
         switch event {
         case .partial(let text):
+            guard Self.hasContent(text) else { return }
             partialText = text
         case .final(let text, _):
             partialText = ""
+            guard Self.hasContent(text) else { return }
             let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty else { return }
             finalText += finalText.isEmpty ? line : "\n" + line
@@ -167,10 +174,10 @@ struct AudioPane: View {
         @Bindable var appState = appState
         Form {
             Section {
-                SettingsRow("Microphone", subtitle: subtitle(for: appState.settings.inputDeviceUID, in: model.inputs), systemImage: "mic.fill") {
+                SettingsRow("Microphone", subtitle: subtitle(for: appState.settings.inputDeviceUID, in: model.inputs, defaultID: AudioDevices.defaultInputID()), systemImage: "mic.fill") {
                     devicePicker("Microphone", devices: model.inputs, selection: $appState.settings.inputDeviceUID)
                 }
-                SettingsRow("Speakers or headphones", subtitle: subtitle(for: appState.settings.outputDeviceUID, in: model.outputs), systemImage: "speaker.wave.2.fill") {
+                SettingsRow("Speakers or headphones", subtitle: subtitle(for: appState.settings.outputDeviceUID, in: model.outputs, defaultID: AudioDevices.defaultOutputID()), systemImage: "speaker.wave.2.fill") {
                     devicePicker("Speakers or headphones", devices: model.outputs, selection: $appState.settings.outputDeviceUID)
                 }
             } header: {
@@ -208,16 +215,15 @@ struct AudioPane: View {
                 }
                 transcript
                 SettingsRow("Test voice", subtitle: "Plays through the selected output", systemImage: "speaker.wave.3") {
-                    HStack {
-                        TextField("Phrase", text: $phrase)
-                            .labelsHidden()
-                            .frame(width: 240)
-                        Button("Speak") {
-                            model.speak(phrase, language: appState.settings.interviewLanguage, outputDeviceUID: appState.settings.outputDeviceUID)
-                        }
-                        .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Speak") {
+                        model.speak(phrase, language: appState.settings.interviewLanguage, outputDeviceUID: appState.settings.outputDeviceUID)
                     }
+                    .fixedSize()
+                    .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                TextField("Phrase", text: $phrase)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
                 if let errorMessage = model.errorMessage {
                     HStack {
                         Text(errorMessage).foregroundStyle(.red)
@@ -266,10 +272,12 @@ struct AudioPane: View {
         .background(.background.secondary, in: .rect(cornerRadius: 6))
     }
 
-    private func subtitle(for uid: String?, in devices: [AudioDevice]) -> LocalizedStringKey {
-        guard let uid else { return "System default" }
-        guard let device = devices.first(where: { $0.uid == uid }) else { return "Disconnected device" }
-        return LocalizedStringKey(device.name)
+    private func subtitle(for uid: String?, in devices: [AudioDevice], defaultID: AudioDeviceID?) -> LocalizedStringKey {
+        if let uid {
+            return devices.contains { $0.uid == uid } ? "Selected device" : "Not connected — using the system default"
+        }
+        guard let name = devices.first(where: { $0.id == defaultID })?.name else { return "Using the system default" }
+        return LocalizedStringKey(String(localized: "Using \(name)"))
     }
 
     private func devicePicker(_ title: LocalizedStringKey, devices: [AudioDevice], selection: Binding<String?>) -> some View {
@@ -282,7 +290,7 @@ struct AudioPane: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        .frame(width: 220)
+        .fixedSize()
     }
 
     private func startTest() async {

@@ -21,7 +21,7 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .language: "globe"
-        case .interview: "person.2.wave.2"
+        case .interview: "person.2"
         case .conversation: "bubble.left.and.bubble.right"
         case .prompt: "text.quote"
         case .audio: "waveform"
@@ -37,13 +37,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                Section("General") { row(.language) }
+                Section("General") {
+                    row(.language)
+                    row(.audio)
+                }
                 Section("Interview") {
                     row(.interview)
                     row(.conversation)
                     row(.prompt)
                 }
-                Section("Audio") { row(.audio) }
                 Section("Services") {
                     row(.claude)
                     row(.elevenLabs)
@@ -52,26 +54,51 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
             detail
-                .navigationTitle(selection.title)
+                .navigationTitle("Prepvox Settings")
         }
+        .toolbar(removing: .sidebarToggle)
         .frame(minWidth: 820, minHeight: 560)
     }
 
     private func row(_ pane: SettingsPane) -> some View {
-        Label(pane.title, systemImage: pane.systemImage).tag(pane)
+        HStack(spacing: 10) {
+            Image(systemName: pane.systemImage)
+                .foregroundStyle(.blue)
+                .frame(width: 22, alignment: .center)
+            Text(pane.title)
+        }
+        .tag(pane)
     }
 
-    @ViewBuilder
     private var detail: some View {
-        switch selection {
-        case .language: LanguagePane()
-        case .interview: InterviewPane()
-        case .conversation: ConversationPane()
-        case .prompt: PromptPane()
-        case .audio: AudioPane()
-        case .claude: ClaudePane()
-        case .elevenLabs: ElevenLabsPane()
+        SettingsPage(title: selection.title) {
+            switch selection {
+            case .language: LanguagePane()
+            case .interview: InterviewPane()
+            case .conversation: ConversationPane()
+            case .prompt: PromptPane()
+            case .audio: AudioPane()
+            case .claude: ClaudePane()
+            case .elevenLabs: ElevenLabsPane()
+            }
         }
+    }
+}
+
+struct SettingsPage<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+            content
+        }
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -131,7 +158,11 @@ private struct InterviewPane: View {
             }
             Section {
                 SettingsRow("Interview length", subtitle: "Default for new interviews", systemImage: "clock") {
-                    Stepper("\(appState.settings.durationMinutes) min", value: $appState.settings.durationMinutes, in: 10...90, step: 5)
+                    HStack(spacing: 8) {
+                        Text("\(appState.settings.durationMinutes) min").monospacedDigit()
+                        Stepper("Interview length", value: $appState.settings.durationMinutes, in: 10...90, step: 5)
+                            .labelsHidden()
+                    }
                 }
                 SettingsRow("Show translation", subtitle: "Show the transcript in both languages", systemImage: "translate") {
                     Toggle("Show translation", isOn: $appState.settings.showTranslation)
@@ -276,8 +307,10 @@ private struct KeyRow: View {
                 HStack {
                     SecureField(title, text: $value, prompt: Text(placeholder))
                         .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
                         .frame(width: 240)
                     Button("Save & Check") { Task { await saveAndCheck() } }
+                        .fixedSize()
                         .disabled(checking)
                 }
                 if !status.isEmpty {

@@ -65,6 +65,7 @@ extension SettingsRow where Trailing == EmptyView {
 
 struct StatusBadge: View {
     let status: InterviewStatus
+    @Environment(\.backgroundProminence) private var backgroundProminence
 
     private var title: String {
         switch status {
@@ -89,8 +90,8 @@ struct StatusBadge: View {
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(color.opacity(0.18), in: Capsule())
-            .foregroundStyle(color)
+            .background(backgroundProminence == .increased ? Color.white.opacity(0.22) : color.opacity(0.18), in: Capsule())
+            .foregroundStyle(backgroundProminence == .increased ? Color.white : color)
     }
 }
 

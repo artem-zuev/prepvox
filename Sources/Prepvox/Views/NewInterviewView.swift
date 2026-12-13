@@ -76,7 +76,11 @@ struct NewInterviewView: View {
                     .fixedSize()
                 }
                 SettingsRow("Length", systemImage: "clock") {
-                    Stepper("\(durationMinutes) min", value: $durationMinutes, in: 10...90, step: 5)
+                    HStack(spacing: 8) {
+                        Text("\(durationMinutes) min").monospacedDigit()
+                        Stepper("Length", value: $durationMinutes, in: 10...90, step: 5)
+                            .labelsHidden()
+                    }
                 }
             }
             if let error {
