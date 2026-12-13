@@ -95,7 +95,6 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
             voiceActive = true
             answerStartedAt = answerStartedAt ?? at
         case .voiceStopped(let at):
-            guard candidateTurn == nil else { return }
             voiceActive = false
             lastVoiceStoppedAt = at
         case .partial(let text):
@@ -264,8 +263,8 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
 
     private func whenPlayed(_ action: @escaping @MainActor (TurnController) -> Void) {
         let expected = revision
-        Task { [weak self] in
-            await self?.speech.finish()
+        Task { [weak self, speech] in
+            await speech.finish()
             guard let self, self.revision == expected else { return }
             action(self)
         }

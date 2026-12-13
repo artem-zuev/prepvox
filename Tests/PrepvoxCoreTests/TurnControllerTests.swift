@@ -42,18 +42,26 @@ private final class FakeLLM: InterviewerLLM {
     private(set) var enqueued: [String] = []
     private(set) var stops = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var pending = false
 
-    func enqueue(_ phrase: String) { enqueued.append(phrase) }
-    func finish() async { await withCheckedContinuation { waiters.append($0) } }
+    func enqueue(_ phrase: String) {
+        enqueued.append(phrase)
+        pending = true
+    }
+    func finish() async {
+        guard pending else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
     func stop() {
         stops += 1
         completeAll()
     }
     func startPhrase(_ global: Int) { onPhraseStarted?(global) }
     func completeAll() {
-        let pending = waiters
+        pending = false
+        let resumed = waiters
         waiters = []
-        pending.forEach { $0.resume() }
+        resumed.forEach { $0.resume() }
     }
 }
 
@@ -585,5 +593,19 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.state == .thinking)
         #expect(recognizer.commits == 1)
         #expect(llm.calls.last?.messages.last?.content.hasPrefix("[The candidate said nothing]") == true)
+    }
+
+    @Test func emptyReplyRecordsCandidateTurn() async throws {
+        let (controller, call) = try await committedController()
+        call.yield("  ")
+        call.finish()
+        await settle()
+        #expect(controller.state == .listening)
+        #expect(controller.turns.map(\.speaker) == [.interviewer, .candidate, .interviewer])
+        #expect(controller.turns[1].text == "I am Alex")
+        #expect(controller.turns[2].text == "")
+        #expect(controller.history.messages.count == 3)
+        #expect(controller.history.messages.last?.content.hasPrefix("I am Alex\n\n<time>") == true)
+        #expect(speech.enqueued.count == 3)
     }
 }
