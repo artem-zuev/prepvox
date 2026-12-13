@@ -28,14 +28,10 @@ public struct ClaudeClient: Sendable {
         struct Block: Decodable {
             var type: String
             var text: String?
-
-            enum CodingKeys: String, CodingKey { case type, text }
         }
 
         struct StopDetails: Decodable {
             var category: String?
-
-            enum CodingKeys: String, CodingKey { case category }
         }
 
         enum CodingKeys: String, CodingKey {
@@ -54,7 +50,8 @@ public struct ClaudeClient: Sendable {
     public func send(_ request: MessageRequest) async throws -> String {
         var request = request
         request.stream = false
-        let urlRequest = try makeURLRequest(request)
+        var urlRequest = try makeURLRequest(request)
+        urlRequest.timeoutInterval = 600
         let data = try await retrying {
             let (data, response) = try await session.data(for: urlRequest)
             try Self.check(response, body: data)
@@ -80,7 +77,7 @@ public struct ClaudeClient: Sendable {
                 do {
                     let urlRequest = try makeURLRequest(streamRequest)
                     var yielded = false
-                    try await retrying(retryStreamErrors: { !yielded }) {
+                    try await retrying(canRetry: { !yielded }) {
                         let (bytes, response) = try await session.bytes(for: urlRequest)
                         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                             var body = Data()
@@ -122,7 +119,7 @@ public struct ClaudeClient: Sendable {
             retryAfter: retryAfter)
     }
 
-    private func retrying<T>(retryStreamErrors: () -> Bool = { false },
+    private func retrying<T>(canRetry: () -> Bool = { true },
                              _ operation: () async throws -> T) async throws -> T {
         var attempt = 0
         while true {
@@ -131,23 +128,23 @@ public struct ClaudeClient: Sendable {
             } catch {
                 let failure = error as? HTTPFailure
                 let underlying = failure?.error ?? error
-                guard attempt < Self.maxRetries, !Task.isCancelled,
-                      Self.isRetryable(underlying, retryStreamErrors: retryStreamErrors()) else {
+                guard attempt < Self.maxRetries, !Task.isCancelled, canRetry(),
+                      Self.isRetryable(underlying) else {
                     throw underlying
                 }
-                let delay = failure?.retryAfter ?? Double(attempt + 1)
+                let delay = failure?.retryAfter.map { min($0, 10) } ?? Double(attempt + 1)
                 try await sleep(.seconds(delay))
                 attempt += 1
             }
         }
     }
 
-    private static func isRetryable(_ error: Error, retryStreamErrors: Bool) -> Bool {
+    private static func isRetryable(_ error: Error) -> Bool {
         switch error {
         case let ClaudeError.http(status, _):
             return status == 429 || (500...599).contains(status)
         case let ClaudeError.stream(message):
-            return retryStreamErrors && (message.hasPrefix("overloaded_error") || message.hasPrefix("api_error"))
+            return (message.hasPrefix("overloaded_error") || message.hasPrefix("api_error"))
         case let urlError as URLError:
             return urlError.code != .cancelled
         default:

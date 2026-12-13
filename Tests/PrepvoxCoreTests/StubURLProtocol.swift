@@ -8,16 +8,18 @@ final class StubURLProtocol: URLProtocol {
 
     private nonisolated(unsafe) static var storedHandler: Handler?
     private nonisolated(unsafe) static var storedRequests: [URLRequest] = []
+    private nonisolated(unsafe) static var storedFailureAfterData: Error?
     private static let lock = NSLock()
 
     static var requests: [URLRequest] {
         lock.withLock { storedRequests }
     }
 
-    static func session(handler: @escaping Handler) -> URLSession {
+    static func session(failAfterData: Error? = nil, handler: @escaping Handler) -> URLSession {
         lock.withLock {
             storedRequests = []
             storedHandler = handler
+            storedFailureAfterData = failAfterData
         }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
@@ -42,7 +44,13 @@ final class StubURLProtocol: URLProtocol {
             let (response, data) = try handler(request)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
+            if let failure = Self.lock.withLock({ Self.storedFailureAfterData }) {
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) {
+                    self.client?.urlProtocol(self, didFailWithError: failure)
+                }
+            } else {
+                client?.urlProtocolDidFinishLoading(self)
+            }
         } catch {
             client?.urlProtocol(self, didFailWithError: error)
         }

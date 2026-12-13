@@ -62,6 +62,7 @@ extension NetworkTests {
             _ = try await client.send(makeRequest())
             let request = try #require(StubURLProtocol.requests.first)
             #expect(request.httpMethod == "POST")
+            #expect(request.timeoutInterval == 600)
             #expect(request.url?.absoluteString == "https://api.anthropic.com/v1/messages")
             #expect(request.value(forHTTPHeaderField: "x-api-key") == "sk-test")
             #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21")
@@ -103,6 +104,18 @@ extension NetworkTests {
             #expect(recorder.durations == [.seconds(3)])
         }
 
+        @Test func capsRetryAfterAtTenSeconds() async throws {
+            let recorder = SleepRecorder()
+            let client = client(recorder) { request in
+                if StubURLProtocol.requests.count == 1 {
+                    return reply(429, "slow", url: request.url!, headers: ["retry-after": "30"])
+                }
+                return reply(200, textBody, url: request.url!)
+            }
+            _ = try await client.send(makeRequest())
+            #expect(recorder.durations == [.seconds(10)])
+        }
+
         @Test func givesUpAfterTwoRetries() async {
             let recorder = SleepRecorder()
             let client = client(recorder) { reply(503, "down", url: $0.url!) }
@@ -141,6 +154,7 @@ extension NetworkTests {
             #expect(error == nil)
             #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn")])
             #expect(StubURLProtocol.requests.count == 2)
+            #expect(recorder.durations == [.seconds(1)])
         }
 
         @Test func streamDoesNotRetryAfterFirstEvent() async {
@@ -152,6 +166,19 @@ extension NetworkTests {
             let (events, error) = await collect(client.stream(makeRequest()))
             #expect(events == [.textDelta("Hel")])
             #expect(error as? ClaudeError == .stream("overloaded_error: Overloaded"))
+            #expect(StubURLProtocol.requests.count == 1)
+        }
+
+        @Test func streamDoesNotRetryNetworkErrorAfterFirstEvent() async {
+            let padding = String(repeating: "event: ping\n", count: 3000)
+            let body = padding + sse([#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}"#])
+            let session = StubURLProtocol.session(failAfterData: URLError(.networkConnectionLost)) {
+                reply(200, body, url: $0.url!)
+            }
+            let client = ClaudeClient(apiKey: "k", session: session, sleep: { _ in })
+            let (events, error) = await collect(client.stream(makeRequest()))
+            #expect(events == [.textDelta("Hel")])
+            #expect((error as? URLError)?.code == .networkConnectionLost)
             #expect(StubURLProtocol.requests.count == 1)
         }
 
