@@ -1,7 +1,7 @@
 import Foundation
 
 public struct VoiceActivityDetector: Sendable {
-    private let sensitivity: Double
+    private var sensitivity: Double
     private let calibrationDuration: TimeInterval
     private let hangover: TimeInterval
     private let minimumVoiceDuration: TimeInterval = 0.1
@@ -10,6 +10,7 @@ public struct VoiceActivityDetector: Sendable {
     private var calibrationStart: TimeInterval?
     private var calibrationSum: Float = 0
     private var calibrationCount = 0
+    private var noiseFloor: Float = 0
     public private(set) var threshold: Float?
     private var loudSince: TimeInterval?
     private var lastLoud: TimeInterval = 0
@@ -21,6 +22,15 @@ public struct VoiceActivityDetector: Sendable {
         self.hangover = hangover
     }
 
+    public mutating func setSensitivity(_ sensitivity: Double) {
+        self.sensitivity = min(max(sensitivity, 0), 1)
+        if threshold != nil { threshold = computedThreshold() }
+    }
+
+    private func computedThreshold() -> Float {
+        max(noiseFloor * Float(2 + 8 * (1 - sensitivity)), thresholdFloor)
+    }
+
     public mutating func process(rms: Float, at time: TimeInterval) -> ListenerEvent? {
         let start = calibrationStart ?? time
         calibrationStart = start
@@ -30,8 +40,8 @@ public struct VoiceActivityDetector: Sendable {
                 calibrationCount += 1
                 return nil
             }
-            let noiseFloor = calibrationCount > 0 ? calibrationSum / Float(calibrationCount) : 0
-            threshold = max(noiseFloor * Float(2 + 8 * (1 - sensitivity)), thresholdFloor)
+            noiseFloor = calibrationCount > 0 ? calibrationSum / Float(calibrationCount) : 0
+            threshold = computedThreshold()
         }
         let loud = rms > (threshold ?? thresholdFloor)
         if speaking {

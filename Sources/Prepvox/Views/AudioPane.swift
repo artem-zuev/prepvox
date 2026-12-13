@@ -99,6 +99,11 @@ final class AudioTestModel {
         await recognizer.stop()
     }
 
+    func updateSensitivity(_ sensitivity: Double) {
+        detector.setSensitivity(sensitivity)
+        threshold = detector.threshold.map(LevelMeter.scale)
+    }
+
     func restart(language: String, sensitivity: Double, inputDeviceUID: String?) async {
         guard isRunning else { return }
         await stop()
@@ -235,6 +240,9 @@ struct AudioPane: View {
         .onDisappear {
             model.unwatchDevices()
             Task { await model.stop() }
+        }
+        .onChange(of: appState.settings.vadSensitivity) {
+            model.updateSensitivity(appState.settings.vadSensitivity)
         }
         .onChange(of: appState.settings.inputDeviceUID) {
             Task { await restartTest() }

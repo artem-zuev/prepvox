@@ -89,3 +89,26 @@ private func isClose(_ event: ListenerEvent, started: Double? = nil, stopped: Do
     let threshold = try #require(detector.threshold)
     #expect(abs(threshold - 0.06) < 0.0001)
 }
+
+@Test func sensitivityChangeRecomputesThreshold() throws {
+    var detector = VoiceActivityDetector(sensitivity: 0.5)
+    for step in 0..<20 {
+        _ = detector.process(rms: 0.01, at: Double(step) * 0.05)
+    }
+    _ = detector.process(rms: 0.01, at: 1.0)
+    #expect(abs(try #require(detector.threshold) - 0.06) < 0.0001)
+    detector.setSensitivity(1.0)
+    #expect(abs(try #require(detector.threshold) - 0.02) < 0.0001)
+
+    var early = VoiceActivityDetector(sensitivity: 0.5)
+    for step in 0..<10 {
+        _ = early.process(rms: 0.01, at: Double(step) * 0.05)
+    }
+    early.setSensitivity(1.0)
+    #expect(early.threshold == nil)
+    for step in 10..<20 {
+        _ = early.process(rms: 0.01, at: Double(step) * 0.05)
+    }
+    _ = early.process(rms: 0.01, at: 1.0)
+    #expect(abs(try #require(early.threshold) - 0.02) < 0.0001)
+}
