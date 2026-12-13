@@ -22,6 +22,22 @@ struct InterviewListView: View {
             .toolbar {
                 Button("New Interview", systemImage: "plus") { showingNew = true }
             }
+            .safeAreaInset(edge: .bottom) {
+                HStack {
+                    SettingsLink {
+                        Image(systemName: "gearshape")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Settings")
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
+            }
         } detail: {
             if let interview = appState.interviews.first(where: { $0.id == selection }) {
                 InterviewDetailView(interview: interview)
