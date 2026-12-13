@@ -20,9 +20,9 @@ final class AppState {
         interviews = (try? storage.list()) ?? []
     }
 
-    func create(_ setup: InterviewSetup) -> Interview {
+    func create(_ setup: InterviewSetup) throws -> Interview {
         let interview = Interview(id: UUID(), createdAt: Date(), setup: setup, status: .draft, plan: nil, turns: [], report: nil)
-        try? storage.save(interview)
+        try storage.save(interview)
         reload()
         return interview
     }

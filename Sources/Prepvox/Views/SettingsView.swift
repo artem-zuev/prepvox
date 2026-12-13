@@ -58,8 +58,8 @@ struct SettingsView: View {
 private struct KeysSettingsTab: View {
     var body: some View {
         Form {
-            KeyField(title: "Anthropic API key", account: "anthropic", optional: false)
-            KeyField(title: "ElevenLabs API key (optional)", account: "elevenlabs", optional: true)
+            KeyField(title: "Anthropic API key", account: "anthropic") { await KeyValidator().checkAnthropic($0) }
+            KeyField(title: "ElevenLabs API key (optional)", account: "elevenlabs") { await KeyValidator().checkElevenLabs($0) }
         }
         .formStyle(.grouped)
     }
@@ -68,20 +68,23 @@ private struct KeysSettingsTab: View {
 private struct KeyField: View {
     let title: String
     let account: String
-    let optional: Bool
+    let check: (String) async -> KeyCheck
 
     @State private var value = ""
     @State private var status = ""
+    @State private var checking = false
 
     var body: some View {
         Section(title) {
             SecureField(title, text: $value)
             HStack {
                 Button("Save & Check") { Task { await saveAndCheck() } }
+                    .disabled(checking)
                 Text(status).foregroundStyle(.secondary)
             }
         }
-        .onAppear { value = Keychain.get(account) ?? "" }
+        .onAppear { if value.isEmpty { value = Keychain.get(account) ?? "" } }
+        .onChange(of: value) { status = "" }
     }
 
     private func saveAndCheck() async {
@@ -90,13 +93,14 @@ private struct KeyField: View {
             status = "Not saved to Keychain"
             return
         }
-        if trimmed.isEmpty && optional {
+        if trimmed.isEmpty {
             status = "Removed"
             return
         }
+        checking = true
         status = "Checking..."
-        let validator = KeyValidator()
-        let result = account == "anthropic" ? await validator.checkAnthropic(trimmed) : await validator.checkElevenLabs(trimmed)
+        let result = await check(trimmed)
+        checking = false
         switch result {
         case .valid: status = "Valid"
         case .invalid: status = "Invalid key"

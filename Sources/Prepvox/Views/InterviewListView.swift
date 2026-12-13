@@ -43,7 +43,7 @@ struct InterviewListView: View {
             Button("New Interview", systemImage: "plus") { showingNew = true }
         }
         .sheet(isPresented: $showingNew) {
-            NewInterviewView { selection = $0.id }
+            NewInterviewView(settings: appState.settings) { selection = $0.id }
         }
         .frame(minWidth: 800, minHeight: 500)
     }
@@ -58,10 +58,11 @@ private struct InterviewDetailView: View {
                 Text(interview.setup.title.isEmpty ? "Untitled" : interview.setup.title)
                     .font(.title)
                 Text("\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage)), \(interview.setup.durationMinutes) min")
-                Text(interview.status.label).foregroundStyle(.secondary)
                 if interview.status == .interrupted {
                     Label("Interrupted", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
+                } else {
+                    Text(interview.status.label).foregroundStyle(.secondary)
                 }
                 if interview.status == .draft {
                     Button("Start") {}
@@ -79,13 +80,10 @@ private struct InterviewDetailView: View {
     private func textSection(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.headline)
-            ScrollView {
-                Text(text)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(height: 160)
-            .padding(8)
+            Text(text)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
             .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
         }
     }

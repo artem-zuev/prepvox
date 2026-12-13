@@ -18,9 +18,17 @@ struct NewInterviewView: View {
     @State private var title = ""
     @State private var vacancy = ""
     @State private var resume = ""
-    @State private var interviewLanguage = ""
-    @State private var nativeLanguage = ""
-    @State private var durationMinutes = 30
+    @State private var interviewLanguage: String
+    @State private var nativeLanguage: String
+    @State private var durationMinutes: Int
+    @State private var error: String?
+
+    init(settings: AppSettings, onCreate: @escaping (Interview) -> Void) {
+        self.onCreate = onCreate
+        _interviewLanguage = State(initialValue: settings.interviewLanguage)
+        _nativeLanguage = State(initialValue: settings.nativeLanguage)
+        _durationMinutes = State(initialValue: settings.durationMinutes)
+    }
 
     private var canCreate: Bool {
         !vacancy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -43,6 +51,9 @@ struct NewInterviewView: View {
                 ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
             }
             Stepper("Duration: \(durationMinutes) min", value: $durationMinutes, in: 10...90, step: 5)
+            if let error {
+                Text(error).foregroundStyle(.red)
+            }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -53,11 +64,6 @@ struct NewInterviewView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 560)
-        .onAppear {
-            interviewLanguage = appState.settings.interviewLanguage
-            nativeLanguage = appState.settings.nativeLanguage
-            durationMinutes = appState.settings.durationMinutes
-        }
     }
 
     private func create() {
@@ -69,7 +75,11 @@ struct NewInterviewView: View {
             nativeLanguage: nativeLanguage,
             durationMinutes: durationMinutes
         )
-        onCreate(appState.create(setup))
-        dismiss()
+        do {
+            onCreate(try appState.create(setup))
+            dismiss()
+        } catch {
+            self.error = "Could not save interview: \(error.localizedDescription)"
+        }
     }
 }
