@@ -30,7 +30,7 @@ final class SessionModel {
             return
         }
         guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
-            phase = .failed("Add your Anthropic API key in Settings")
+            phase = .failed(String(localized: "Add your Anthropic API key in Settings"))
             return
         }
         do {
@@ -50,18 +50,18 @@ final class SessionModel {
             struct Detail: Decodable { let message: String }
             let error: Detail
         }
-        let base = "Claude API error (HTTP \(status))"
+        let base = String(localized: "Claude API error (HTTP \(status))")
         guard let detail = try? JSONDecoder().decode(Envelope.self, from: Data(body.utf8)) else { return base }
         return "\(base): \(detail.error.message)"
     }
 
     private func message(for error: Error) -> String {
         switch error as? ClaudeError {
-        case .http(401, _): "Invalid Anthropic API key"
+        case .http(401, _): String(localized: "Invalid Anthropic API key")
         case .http(let status, let body): apiErrorMessage(status: status, body: body)
-        case .refusal: "Claude declined to prepare this interview"
-        case .decoding: "Unexpected response from Claude"
-        case .stream(let message): "Claude stream error: \(message)"
+        case .refusal: String(localized: "Claude declined to prepare this interview")
+        case .decoding: String(localized: "Unexpected response from Claude")
+        case .stream(let message): String(localized: "Claude stream error: \(message)")
         default: error.localizedDescription
         }
     }

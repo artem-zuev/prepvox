@@ -2,7 +2,7 @@ import AVFoundation
 import Accelerate
 
 struct MicrophoneUnavailableError: LocalizedError {
-    var errorDescription: String? { "No microphone input is available" }
+    var errorDescription: String? { String(localized: "No microphone input is available") }
 }
 
 final class Microphone: @unchecked Sendable {

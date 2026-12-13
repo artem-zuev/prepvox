@@ -3,6 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>io.github.artem-zuev.prepvox</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string></array>
   <key>CFBundleName</key><string>Prepvox</string>
   <key>CFBundleExecutable</key><string>Prepvox</string>
   <key>CFBundlePackageType</key><string>APPL</string>

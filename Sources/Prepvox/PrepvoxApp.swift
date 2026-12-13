@@ -6,7 +6,10 @@ import PrepvoxCore
 final class AppState {
     let storage: Storage
     var settings: AppSettings {
-        didSet { try? storage.saveSettings(settings) }
+        didSet {
+            try? storage.saveSettings(settings)
+            if settings.appLanguage != oldValue.appLanguage { Self.apply(settings.appLanguage) }
+        }
     }
     var interviews: [Interview] = []
 
@@ -14,6 +17,14 @@ final class AppState {
         self.storage = storage
         self.settings = storage.loadSettings()
         reload()
+    }
+
+    private static func apply(_ language: AppLanguage) {
+        if let identifier = language.localeIdentifier {
+            UserDefaults.standard.set([identifier], forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        }
     }
 
     func reload() {

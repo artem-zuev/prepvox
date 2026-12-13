@@ -79,7 +79,7 @@ struct NewInterviewView: View {
             onCreate(try appState.create(setup))
             dismiss()
         } catch {
-            self.error = "Could not save interview: \(error.localizedDescription)"
+            self.error = String(localized: "Could not save interview: \(error.localizedDescription)")
         }
     }
 }

@@ -46,7 +46,7 @@ final class AudioCheckModel {
                     self.handle(event)
                 }
                 guard let self, self.recognizer === recognizer, let failure = recognizer.failure else { return }
-                errorMessage = "Speech recognition stopped: \(failure.localizedDescription)"
+                errorMessage = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
             }
             recognizer.setListening(true)
             startedAt = ProcessInfo.processInfo.systemUptime
@@ -110,7 +110,7 @@ final class AudioCheckModel {
 }
 
 private struct MicrophoneDeniedError: LocalizedError {
-    var errorDescription: String? { "Microphone access is denied" }
+    var errorDescription: String? { String(localized: "Microphone access is denied") }
 }
 
 struct AudioCheckView: View {

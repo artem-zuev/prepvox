@@ -71,3 +71,15 @@ import Testing
     expected.silenceToCommit = 2.5
     #expect(partial == expected)
 }
+
+@Test func appLanguageRoundTrips() throws {
+    var settings = AppSettings()
+    settings.appLanguage = .english
+    let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+    #expect(decoded.appLanguage == .english)
+}
+
+@Test func appLanguageLocaleIdentifiers() {
+    #expect(AppLanguage.system.localeIdentifier == nil)
+    #expect(AppLanguage.english.localeIdentifier == "en")
+}

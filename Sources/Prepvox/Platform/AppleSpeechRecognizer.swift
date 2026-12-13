@@ -24,11 +24,11 @@ struct SpeechRecognitionError: LocalizedError {
 
     func prepare() async throws {
         guard await Self.requestAuthorization() == .authorized else {
-            throw SpeechRecognitionError("Speech recognition access is denied. Allow it in System Settings > Privacy & Security > Speech Recognition.")
+            throw SpeechRecognitionError(String(localized: "Speech recognition access is denied. Allow it in System Settings > Privacy & Security > Speech Recognition."))
         }
         guard let supportedLocale = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
             let name = Locale(identifier: "en").localizedString(forIdentifier: locale.identifier) ?? locale.identifier
-            throw SpeechRecognitionError("Speech recognition does not support \(name)")
+            throw SpeechRecognitionError(String(localized: "Speech recognition does not support \(name)"))
         }
         let transcriber = Self.makeTranscriber(locale: supportedLocale)
         if await AssetInventory.status(forModules: [transcriber]) < .installed {
@@ -39,10 +39,10 @@ struct SpeechRecognitionError: LocalizedError {
 
     func start() async throws -> AsyncStream<ListenerEvent> {
         await stop()
-        guard let supportedLocale else { throw SpeechRecognitionError("Speech recognizer is not prepared") }
+        guard let supportedLocale else { throw SpeechRecognitionError(String(localized: "Speech recognizer is not prepared")) }
         let transcriber = Self.makeTranscriber(locale: supportedLocale)
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
-            throw SpeechRecognitionError("No audio format is compatible with speech recognition")
+            throw SpeechRecognitionError(String(localized: "No audio format is compatible with speech recognition"))
         }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let (input, inputContinuation) = AsyncStream<AnalyzerInput>.makeStream()

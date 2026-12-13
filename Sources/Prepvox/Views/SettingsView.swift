@@ -68,7 +68,7 @@ private struct KeysSettingsTab: View {
 }
 
 private struct KeyField: View {
-    let title: String
+    let title: LocalizedStringKey
     let account: String
     let check: (String) async -> KeyCheck
 
@@ -92,21 +92,21 @@ private struct KeyField: View {
     private func saveAndCheck() async {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Keychain.set(trimmed.isEmpty ? nil : trimmed, for: account) else {
-            status = "Not saved to Keychain"
+            status = String(localized: "Not saved to Keychain")
             return
         }
         if trimmed.isEmpty {
-            status = "Removed"
+            status = String(localized: "Removed")
             return
         }
         checking = true
-        status = "Checking..."
+        status = String(localized: "Checking...")
         let result = await check(trimmed)
         checking = false
         switch result {
-        case .valid: status = "Valid"
-        case .invalid: status = "Invalid key"
-        case .unreachable(let reason): status = "Unreachable: \(reason)"
+        case .valid: status = String(localized: "Valid")
+        case .invalid: status = String(localized: "Invalid key")
+        case .unreachable(let reason): status = String(localized: "Unreachable: \(reason)")
         }
     }
 }

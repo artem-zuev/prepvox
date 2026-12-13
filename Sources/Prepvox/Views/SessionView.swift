@@ -53,6 +53,6 @@ struct SessionView: View {
     }
 
     private var displayTitle: String {
-        appState.interviews.first(where: { $0.id == interviewId })?.setup.displayTitle ?? "Untitled"
+        appState.interviews.first(where: { $0.id == interviewId })?.setup.displayTitle ?? String(localized: "Untitled")
     }
 }

@@ -4,18 +4,7 @@ import PrepvoxCore
 extension InterviewSetup {
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Untitled" : trimmed
-    }
-}
-
-private extension InterviewStatus {
-    var label: String {
-        switch self {
-        case .draft: "Draft"
-        case .inProgress: "In progress"
-        case .interrupted: "Interrupted"
-        case .finished: "Finished"
-        }
+        return trimmed.isEmpty ? String(localized: "Untitled") : trimmed
     }
 }
 
@@ -32,7 +21,7 @@ struct InterviewListView: View {
                     HStack {
                         Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
                         Spacer()
-                        Text(interview.status.label)
+                        StatusBadge(status: interview.status)
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -66,12 +55,7 @@ private struct InterviewDetailView: View {
                 Text(interview.setup.displayTitle)
                     .font(.title)
                 Text("\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage)), \(interview.setup.durationMinutes) min")
-                if interview.status == .interrupted {
-                    Label("Interrupted", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                } else {
-                    Text(interview.status.label).foregroundStyle(.secondary)
-                }
+                StatusBadge(status: interview.status)
                 if interview.status == .draft {
                     Button("Start") { openWindow(id: "session", value: interview.id) }
                 }
