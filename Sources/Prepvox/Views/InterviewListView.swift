@@ -51,6 +51,7 @@ struct InterviewListView: View {
 
 private struct InterviewDetailView: View {
     let interview: Interview
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ScrollView {
@@ -65,9 +66,7 @@ private struct InterviewDetailView: View {
                     Text(interview.status.label).foregroundStyle(.secondary)
                 }
                 if interview.status == .draft {
-                    Button("Start") {}
-                        .disabled(true)
-                        .help("Available in the next stage")
+                    Button("Start") { openWindow(id: "session", value: interview.id) }
                 }
                 textSection("Vacancy", interview.setup.vacancy)
                 textSection("Resume", interview.setup.resume)

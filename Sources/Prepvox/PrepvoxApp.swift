@@ -22,9 +22,17 @@ final class AppState {
 
     func create(_ setup: InterviewSetup) throws -> Interview {
         let interview = Interview(id: UUID(), createdAt: Date(), setup: setup, status: .draft, plan: nil, turns: [], report: nil)
-        try storage.save(interview)
-        reload()
+        try save(interview)
         return interview
+    }
+
+    func save(_ interview: Interview) throws {
+        try storage.save(interview)
+        if let index = interviews.firstIndex(where: { $0.id == interview.id }) {
+            interviews[index] = interview
+        } else {
+            interviews.insert(interview, at: 0)
+        }
     }
 }
 
@@ -46,6 +54,10 @@ struct PrepvoxApp: App {
 
     var body: some Scene {
         WindowGroup { InterviewListView().environment(appState) }
+        WindowGroup("Interview", id: "session", for: UUID.self) { $id in
+            if let id { SessionView(interviewId: id) }
+        }
+        .environment(appState)
         Settings { SettingsView().environment(appState) }
     }
 }
