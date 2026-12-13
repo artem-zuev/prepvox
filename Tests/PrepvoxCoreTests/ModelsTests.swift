@@ -39,9 +39,17 @@ import Testing
         status: .inProgress,
         plan: plan,
         turns: turns,
-        report: nil
+        report: FeedbackReport(
+            summary: "s",
+            strengths: ["a"],
+            items: [FeedbackItem(turnId: 2, quote: "q", category: .grammar, issue: "i", betterVersion: "b", explanation: "e")],
+            focusAreas: ["f"]
+        )
     )
     let decoded = try JSONDecoder().decode(Interview.self, from: JSONEncoder().encode(original))
+    #expect(decoded.id == original.id)
+    #expect(decoded.createdAt == original.createdAt)
+    #expect(decoded.report == original.report)
     #expect(decoded.turns == original.turns)
     #expect(decoded.plan == original.plan)
     #expect(decoded.setup == original.setup)
@@ -53,4 +61,13 @@ import Testing
     #expect(settings.silenceToCommit == 3.0)
     #expect(settings.interviewModel == "claude-sonnet-5-5")
     #expect(settings.planModel == "claude-opus-5-5")
+}
+
+@Test func settingsDecodeMissingKeysAsDefaults() throws {
+    let empty = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+    #expect(empty == AppSettings())
+    let partial = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"silenceToCommit":2.5}"#.utf8))
+    var expected = AppSettings()
+    expected.silenceToCommit = 2.5
+    #expect(partial == expected)
 }

@@ -14,4 +14,20 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var elevenLabsVoiceId: String?
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let defaults = AppSettings()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        planModel = try container.decodeIfPresent(String.self, forKey: .planModel) ?? defaults.planModel
+        interviewModel = try container.decodeIfPresent(String.self, forKey: .interviewModel) ?? defaults.interviewModel
+        interviewLanguage = try container.decodeIfPresent(String.self, forKey: .interviewLanguage) ?? defaults.interviewLanguage
+        nativeLanguage = try container.decodeIfPresent(String.self, forKey: .nativeLanguage) ?? defaults.nativeLanguage
+        durationMinutes = try container.decodeIfPresent(Int.self, forKey: .durationMinutes) ?? defaults.durationMinutes
+        silenceToPrefetch = try container.decodeIfPresent(TimeInterval.self, forKey: .silenceToPrefetch) ?? defaults.silenceToPrefetch
+        silenceToCommit = try container.decodeIfPresent(TimeInterval.self, forKey: .silenceToCommit) ?? defaults.silenceToCommit
+        vadSensitivity = try container.decodeIfPresent(Double.self, forKey: .vadSensitivity) ?? defaults.vadSensitivity
+        showTranslation = try container.decodeIfPresent(Bool.self, forKey: .showTranslation) ?? defaults.showTranslation
+        interviewerPrompt = try container.decodeIfPresent(String.self, forKey: .interviewerPrompt) ?? defaults.interviewerPrompt
+        elevenLabsVoiceId = try container.decodeIfPresent(String.self, forKey: .elevenLabsVoiceId)
+    }
 }
