@@ -16,7 +16,6 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
             Message(role: .user, content: "u"),
             Message(role: .assistant, content: "a"),
             Message(role: .user, content: "u2"),
-            Message(role: .system, content: "s"),
         ],
         effort: "low",
         thinkingBetweenTools: true,
@@ -33,7 +32,7 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
     #expect(json["max_tokens"] as? Int == 1024)
     #expect(json["system"] as? String == "S")
     #expect(json["model"] as? String == "claude-sonnet-5-5")
-    #expect((json["messages"] as? [[String: Any]])?.count == 4)
+    #expect((json["messages"] as? [[String: Any]])?.count == 3)
 }
 
 @Test func encodesPlanRequest() throws {
@@ -50,16 +49,6 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
     #expect((format["schema"] as? [String: Any])?["type"] as? String == "object")
     #expect(json["thinking"] == nil)
     #expect(json["stream"] as? Bool == false)
-}
-
-@Test func encodesSystemMessageInHistory() throws {
-    let request = MessageRequest(
-        model: "claude-sonnet-5-5",
-        maxTokens: 10,
-        messages: [Message(role: .user, content: "hi"), Message(role: .system, content: "note")]
-    )
-    let messages = try #require(try encoded(request)["messages"] as? [[String: String]])
-    #expect(messages.last == ["role": "system", "content": "note"])
 }
 
 @Test func omitsOptionalKeys() throws {

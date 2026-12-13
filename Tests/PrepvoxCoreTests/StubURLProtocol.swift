@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.serialized) struct NetworkTests {}
 
-final class StubURLProtocol: URLProtocol {
+final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     typealias Handler = @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)
 
     private nonisolated(unsafe) static var storedHandler: Handler?

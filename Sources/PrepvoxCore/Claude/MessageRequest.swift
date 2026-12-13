@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Message: Codable, Equatable, Sendable {
-    public enum Role: String, Codable, Sendable { case user, assistant, system }
+    public enum Role: String, Codable, Sendable { case user, assistant }
     public var role: Role
     public var content: String
 
