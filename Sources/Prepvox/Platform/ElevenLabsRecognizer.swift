@@ -10,6 +10,7 @@ import PrepvoxCore
     private var receiveTask: Task<Void, Never>?
     private var continuation: AsyncStream<ListenerEvent>.Continuation?
     private var closing = false
+    private var drops: [TimeInterval] = []
 
     init(client: ElevenLabsClient, language: String) {
         self.client = client
@@ -23,6 +24,7 @@ import PrepvoxCore
         let (output, continuation) = AsyncStream<ListenerEvent>.makeStream()
         failure = nil
         closing = false
+        drops = []
         self.continuation = continuation
         connect(continuation)
         return output
@@ -77,14 +79,17 @@ import PrepvoxCore
     private func receive(from socket: URLSessionWebSocketTask, into continuation: AsyncStream<ListenerEvent>.Continuation) -> Task<Void, Never> {
         Task { [weak self] in
             var connected = false
+            var lastPartial = ""
             do {
                 receiving: while true {
                     let event = RealtimeSTTEvent.decode(Self.data(of: try await socket.receive()))
                     connected = true
                     switch event {
                     case .partial(let text) where !text.isEmpty:
+                        lastPartial = text
                         continuation.yield(.partial(text))
                     case .committedWithTimestamps(let text, let words):
+                        lastPartial = ""
                         continuation.yield(.final(text, words: words))
                         if self?.closing ?? true { break receiving }
                     case .error(let message):
@@ -94,9 +99,10 @@ import PrepvoxCore
                     }
                 }
             } catch {
+                socket.cancel(with: .goingAway, reason: nil)
                 if let self, !closing {
-                    if connected, !(error is ElevenLabsError) {
-                        socket.cancel(with: .goingAway, reason: nil)
+                    if !lastPartial.isEmpty { continuation.yield(.final(lastPartial, words: [])) }
+                    if connected, !(error is ElevenLabsError), registerDrop() {
                         feed.disconnect()
                         return
                     }
@@ -105,6 +111,12 @@ import PrepvoxCore
             }
             continuation.finish()
         }
+    }
+
+    private func registerDrop() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        drops = drops.filter { now - $0 < 60 } + [now]
+        return drops.count <= 3
     }
 
     private static func data(of message: URLSessionWebSocketTask.Message) -> Data {
