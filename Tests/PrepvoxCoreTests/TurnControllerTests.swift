@@ -473,6 +473,51 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.history == ConversationHistory(openingLine: opening))
     }
 
+    @Test func lateFinalAfterEndUpdatesRecordedAnswer() async {
+        let controller = await listeningController()
+        controller.handle(.voiceStarted(at: 10))
+        controller.handle(.partial("I would use a"))
+        time = 12
+        controller.endInterview()
+        #expect(controller.state == .finished)
+        #expect(controller.turns.map(\.speaker) == [.interviewer, .candidate])
+        #expect(controller.turns.last?.text == "I would use a")
+        let enqueued = speech.enqueued
+        controller.handle(.final("I would use a queue", words: [TimedWord(text: "queue", start: 1.0, end: 1.4, confidence: 0.8)]))
+        #expect(controller.turns.count == 2)
+        #expect(controller.turns.last?.text == "I would use a queue")
+        #expect(controller.turns.last?.words?.map(\.text) == ["queue"])
+        controller.handle(.voiceStarted(at: 13))
+        controller.handle(.voiceStopped(at: 14))
+        time = 20
+        controller.tick()
+        controller.candidateFinished()
+        await settle()
+        #expect(controller.state == .finished)
+        #expect(controller.turns.count == 2)
+        #expect(llm.calls.isEmpty)
+        #expect(speech.enqueued == enqueued)
+    }
+
+    @Test func awaitingAudioUntilFirstPhrase() async throws {
+        let controller = makeController()
+        controller.start()
+        #expect(controller.state == .speaking)
+        #expect(!controller.isAwaitingAudio)
+        await finishSpeech()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 11.5
+        controller.candidateFinished()
+        let call = try #require(llm.calls.last)
+        call.yield("Nice to meet you. ")
+        await settle()
+        #expect(controller.state == .speaking)
+        #expect(controller.isAwaitingAudio)
+        speech.startPhrase(3)
+        #expect(controller.state == .speaking)
+        #expect(!controller.isAwaitingAudio)
+    }
+
     @Test func globalPhraseIndexAcrossReplies() async throws {
         let (controller, first) = try await committedController()
         first.yield("A one. A two. A three.")

@@ -42,6 +42,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     private var lastVoiceStoppedAt: TimeInterval?
     private var prefetchStarted = false
     private var committedAt: TimeInterval?
+    private var acceptsLateText = false
 
     private var revision = 0
     private var request: Request?
@@ -82,12 +83,16 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     }
 
     public func handle(_ event: ListenerEvent) {
-        guard state != .idle, state != .finished else { return }
+        switch (state, event) {
+        case (.idle, _), (.finished, .voiceStarted), (.finished, .voiceStopped): return
+        case (.finished, _) where !acceptsLateText: return
+        default: break
+        }
         switch event {
         case .voiceStarted(let at):
             if state == .listening {
                 cancelRequest()
-            } else if awaitingAudio {
+            } else if isAwaitingAudio {
                 resumeListening()
             } else {
                 return
@@ -125,7 +130,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     }
 
     public func interrupt() {
-        if awaitingAudio {
+        if isAwaitingAudio {
             resumeListening()
             return
         }
@@ -148,7 +153,10 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         speech.stop()
         recognizer.setListening(false)
         if let interviewerTurn { closeInterrupted(interviewerTurn) }
-        if candidateTurn == nil, !liveAnswer.isEmpty { recordCandidateTurn(at: now()) }
+        if candidateTurn == nil, !liveAnswer.isEmpty {
+            recordCandidateTurn(at: now())
+            acceptsLateText = true
+        }
         state = .finished
     }
 
@@ -180,7 +188,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         }
     }
 
-    private var awaitingAudio: Bool {
+    public var isAwaitingAudio: Bool {
         (state == .thinking || state == .speaking) && request != nil && candidateTurn == nil
     }
 
