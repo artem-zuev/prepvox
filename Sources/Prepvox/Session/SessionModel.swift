@@ -71,6 +71,7 @@ final class SessionModel {
     private var startUptime: TimeInterval = 0
     private var savedTurns: [Turn] = []
     private var tickTask: Task<Void, Never>?
+    private var eventsTask: Task<Void, Never>?
 
     init(interviewId: UUID, appState: AppState) {
         self.interviewId = interviewId
@@ -181,7 +182,7 @@ final class SessionModel {
         self.controller = controller
         self.startUptime = startUptime
         silenceToCommit = settings.silenceToCommit
-        Task { [weak self] in
+        eventsTask = Task { [weak self] in
             for await event in events {
                 self?.controller?.handle(event)
             }
@@ -246,11 +247,9 @@ final class SessionModel {
 
     private func finish(as status: InterviewStatus) {
         guard stage == .running, let controller, let listener else { return }
-        controller.endInterview()
         tickTask?.cancel()
         tickTask = nil
         microphone.stop()
-        Task { await listener.speech.stop() }
         elapsedSeconds = Int(ProcessInfo.processInfo.systemUptime - startUptime)
         level = 0
         voiceActive = false
@@ -258,6 +257,13 @@ final class SessionModel {
         interview?.status = status
         save()
         appState.activeSessionID = nil
+        let events = eventsTask
+        Task {
+            await listener.speech.stop()
+            await events?.value
+            controller.endInterview()
+            save()
+        }
     }
 
     private func save() {
