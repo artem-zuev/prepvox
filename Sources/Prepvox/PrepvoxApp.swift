@@ -13,6 +13,13 @@ final class AppState {
     }
     var interviews: [Interview] = []
     var activeSessionID: UUID?
+    var selectedInterviewID: UUID?
+    var reportStatus: [UUID: ReportStatus] = [:]
+
+    enum ReportStatus: Equatable {
+        case generating
+        case failed(String)
+    }
 
     init(storage: Storage) {
         self.storage = storage
@@ -36,6 +43,31 @@ final class AppState {
         let interview = Interview(id: UUID(), createdAt: Date(), setup: setup, status: .draft, plan: nil, turns: [], report: nil)
         try save(interview)
         return interview
+    }
+
+    func generateReport(for id: UUID) {
+        guard reportStatus[id] != .generating,
+              let interview = interviews.first(where: { $0.id == id }),
+              interview.turns.contains(where: { $0.speaker == .candidate && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { return }
+        guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
+            reportStatus[id] = .failed(String(localized: "Add your Anthropic API key in Settings"))
+            return
+        }
+        reportStatus[id] = .generating
+        let settings = settings
+        Task {
+            do {
+                let report = try await FeedbackGenerator(client: ClaudeClient(apiKey: key)).makeReport(interview: interview, settings: settings)
+                if var current = interviews.first(where: { $0.id == id }) {
+                    current.report = report
+                    try save(current)
+                }
+                reportStatus[id] = nil
+            } catch {
+                reportStatus[id] = .failed(ClaudeErrorMessage.text(for: error))
+            }
+        }
     }
 
     func save(_ interview: Interview) throws {
@@ -65,7 +97,7 @@ struct PrepvoxApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { InterviewListView().environment(appState) }
+        Window("Prepvox", id: "main") { InterviewListView().environment(appState) }
         WindowGroup("Interview", id: "session", for: UUID.self) { $id in
             if let id { SessionView(interviewId: id) }
         }

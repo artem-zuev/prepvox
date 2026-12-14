@@ -10,12 +10,12 @@ extension InterviewSetup {
 
 struct InterviewListView: View {
     @Environment(AppState.self) private var appState
-    @State private var selection: UUID?
     @State private var showingNew = false
 
     var body: some View {
+        @Bindable var appState = appState
         NavigationSplitView {
-            List(appState.interviews, selection: $selection) { interview in
+            List(appState.interviews, selection: $appState.selectedInterviewID) { interview in
                 InterviewRow(interview: interview)
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: 280)
@@ -39,7 +39,7 @@ struct InterviewListView: View {
                 .padding(.bottom, 10)
             }
         } detail: {
-            if let interview = appState.interviews.first(where: { $0.id == selection }) {
+            if let interview = appState.interviews.first(where: { $0.id == appState.selectedInterviewID }) {
                 InterviewDetailView(interview: interview)
             } else if appState.interviews.isEmpty {
                 ContentUnavailableView {
@@ -55,7 +55,7 @@ struct InterviewListView: View {
             }
         }
         .sheet(isPresented: $showingNew) {
-            NewInterviewView(settings: appState.settings) { selection = $0.id }
+            NewInterviewView(settings: appState.settings) { appState.selectedInterviewID = $0.id }
         }
         .frame(minWidth: 960, minHeight: 620)
     }

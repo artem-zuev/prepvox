@@ -116,7 +116,7 @@ final class SessionModel {
             stage = .lobby
         } catch {
             if Task.isCancelled { return }
-            stage = .failed(message(for: error))
+            stage = .failed(ClaudeErrorMessage.text(for: error))
         }
     }
 
@@ -313,6 +313,9 @@ final class SessionModel {
             await listener.speech.stop()
             await events?.value
             save()
+            if appState.interviews.first(where: { $0.id == interviewId })?.report == nil {
+                appState.generateReport(for: interviewId)
+            }
         }
     }
 
@@ -331,27 +334,6 @@ final class SessionModel {
             saveError = nil
         } catch {
             saveError = String(localized: "Could not save the interview: \(error.localizedDescription)")
-        }
-    }
-
-    private func apiErrorMessage(status: Int, body: String) -> String {
-        struct Envelope: Decodable {
-            struct Detail: Decodable { let message: String }
-            let error: Detail
-        }
-        let base = String(localized: "Claude API error (HTTP \(status))")
-        guard let detail = try? JSONDecoder().decode(Envelope.self, from: Data(body.utf8)) else { return base }
-        return "\(base): \(detail.error.message)"
-    }
-
-    private func message(for error: Error) -> String {
-        switch error as? ClaudeError {
-        case .http(401, _): String(localized: "Invalid Anthropic API key")
-        case .http(let status, let body): apiErrorMessage(status: status, body: body)
-        case .refusal: String(localized: "Claude declined to prepare this interview")
-        case .decoding: String(localized: "Unexpected response from Claude")
-        case .stream(let message): String(localized: "Claude stream error: \(message)")
-        default: error.localizedDescription
         }
     }
 }
