@@ -72,6 +72,7 @@ final class SessionModel {
     private var savedTurns: [Turn] = []
     private var tickTask: Task<Void, Never>?
     private var eventsTask: Task<Void, Never>?
+    private var closed = false
 
     init(interviewId: UUID, appState: AppState) {
         self.interviewId = interviewId
@@ -108,7 +109,8 @@ final class SessionModel {
     }
 
     func begin() async {
-        guard phase == .lobby, !isStarting, let setup = interview?.setup, let plan = interview?.plan else { return }
+        guard phase == .lobby, !isStarting, interview?.status == .draft,
+              let setup = interview?.setup, let plan = interview?.plan else { return }
         appState.activeSessionID = interviewId
         isStarting = true
         defer { isStarting = false }
@@ -124,39 +126,21 @@ final class SessionModel {
             abandonStart(String(localized: "Microphone access is denied"))
             return
         }
+        guard isStillStarting else { return }
         let speech = AppleSpeechRecognizer(locale: Locale(identifier: setup.interviewLanguage))
         let events: AsyncStream<ListenerEvent>
         do {
             try await speech.prepare()
+            guard isStillStarting else { return }
             events = try await speech.start()
         } catch {
             abandonStart(error.localizedDescription)
             return
         }
-        guard appState.activeSessionID == interviewId else {
+        guard isStillStarting else {
             await speech.stop()
             return
         }
-
-        let listener = SessionRecognizer(speech: speech, sensitivity: settings.vadSensitivity)
-        let player = PCMPlayer()
-        player.setOutputDevice(uid: settings.outputDeviceUID)
-        let startUptime = ProcessInfo.processInfo.systemUptime
-        let controller = TurnController(
-            history: ConversationHistory(openingLine: plan.openingLine),
-            openingLine: plan.openingLine,
-            clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes),
-            llm: ClaudeInterviewer(
-                client: ClaudeClient(apiKey: key),
-                model: settings.interviewModel,
-                system: Prompts.interviewSystem(basePrompt: settings.interviewerPrompt, setup: setup, plan: plan)
-            ),
-            speech: AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player),
-            recognizer: listener,
-            silenceToPrefetch: settings.silenceToPrefetch,
-            silenceToCommit: settings.silenceToCommit,
-            now: { ProcessInfo.processInfo.systemUptime - startUptime }
-        )
         microphone.onConfigurationChange = { [weak self] error in
             let message = error?.localizedDescription
             Task { @MainActor in self?.microphoneChanged(message) }
@@ -177,6 +161,26 @@ final class SessionModel {
             abandonStart(error.localizedDescription)
             return
         }
+
+        let startUptime = ProcessInfo.processInfo.systemUptime
+        let listener = SessionRecognizer(speech: speech, sensitivity: settings.vadSensitivity)
+        let player = PCMPlayer()
+        player.setOutputDevice(uid: settings.outputDeviceUID)
+        let controller = TurnController(
+            history: ConversationHistory(openingLine: plan.openingLine),
+            openingLine: plan.openingLine,
+            clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes),
+            llm: ClaudeInterviewer(
+                client: ClaudeClient(apiKey: key),
+                model: settings.interviewModel,
+                system: Prompts.interviewSystem(basePrompt: settings.interviewerPrompt, setup: setup, plan: plan)
+            ),
+            speech: AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player),
+            recognizer: listener,
+            silenceToPrefetch: settings.silenceToPrefetch,
+            silenceToCommit: settings.silenceToCommit,
+            now: { ProcessInfo.processInfo.systemUptime - startUptime }
+        )
 
         self.listener = listener
         self.controller = controller
@@ -207,13 +211,20 @@ final class SessionModel {
     }
 
     func close() {
+        guard !closed else { return }
+        closed = true
         finish(as: .interrupted)
         if appState.activeSessionID == interviewId { appState.activeSessionID = nil }
     }
 
+    private var isStillStarting: Bool {
+        !closed && appState.activeSessionID == interviewId
+    }
+
     private func abandonStart(_ message: String) {
+        guard isStillStarting else { return }
         lobbyError = message
-        if appState.activeSessionID == interviewId { appState.activeSessionID = nil }
+        appState.activeSessionID = nil
     }
 
     private func tick() {
@@ -247,6 +258,8 @@ final class SessionModel {
 
     private func finish(as status: InterviewStatus) {
         guard stage == .running, let controller, let listener else { return }
+        let finalStatus: InterviewStatus = controller.state == .finished ? .finished : status
+        controller.endInterview()
         tickTask?.cancel()
         tickTask = nil
         microphone.stop()
@@ -254,14 +267,13 @@ final class SessionModel {
         level = 0
         voiceActive = false
         stage = .finished
-        interview?.status = status
+        interview?.status = finalStatus
         save()
         appState.activeSessionID = nil
         let events = eventsTask
         Task {
             await listener.speech.stop()
             await events?.value
-            controller.endInterview()
             save()
         }
     }
