@@ -18,7 +18,7 @@ struct SessionView: View {
                 ProgressView()
             }
         }
-        .frame(minWidth: 880, minHeight: 560)
+        .frame(minWidth: model?.interview?.plan?.cardBlocks.isEmpty == false ? 1260 : 880, minHeight: 560)
         .navigationTitle(displayTitle)
         .toolbar {
             if let model, model.phase == .running, let interview = model.interview {
@@ -35,6 +35,9 @@ struct SessionView: View {
             await model.prepare()
         }
         .onDisappear { model?.close() }
+        .onChange(of: appState.interviews.contains { $0.id == interviewId }) { _, exists in
+            if !exists { dismissWindow() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in model?.close() }
     }
 
@@ -42,7 +45,7 @@ struct SessionView: View {
     private func content(for model: SessionModel) -> some View {
         switch model.phase {
         case .preparing:
-            ProgressView("Preparing your interview…")
+            ProgressView(model.mode.choose(interview: "Preparing your interview…", placement: "Preparing your level check…", lesson: "Preparing your lesson…"))
         case .missing:
             Text("Interview not found").foregroundStyle(.secondary)
         case .failed(let message):
@@ -64,8 +67,8 @@ struct SessionView: View {
         Card {
             VStack(spacing: 14) {
                 IconTile(systemImage: "checkmark", tint: .green, size: 44)
-                Text("Interview finished").font(.title2.bold())
-                reportState
+                Text(model.mode.choose(interview: "Interview finished", placement: "Level check finished", lesson: "Lesson finished")).font(.title2.bold())
+                reportState(model.mode)
                 HStack(spacing: 32) {
                     stat("\(model.controller?.turns.count ?? 0)", title: "Turns")
                     stat(clockText(model.elapsedSeconds), title: "Duration")
@@ -84,16 +87,22 @@ struct SessionView: View {
     }
 
     @ViewBuilder
-    private var reportState: some View {
-        if appState.interviews.first(where: { $0.id == interviewId })?.report != nil {
+    private func reportState(_ mode: SessionMode) -> some View {
+        if let session = appState.interviews.first(where: { $0.id == interviewId }), appState.resultsReady(for: session) {
             VStack(spacing: 10) {
-                Text("Your feedback is ready").foregroundStyle(.secondary)
+                Text(mode == .interview ? "Your feedback is ready" : "Your results are ready").foregroundStyle(.secondary)
                 Button {
-                    appState.selectedInterviewID = interviewId
+                    if let courseId = session.course?.courseId {
+                        appState.sidebar = .courses
+                        appState.selectedCourseID = courseId
+                    } else {
+                        appState.sidebar = .interviews
+                        appState.selectedInterviewID = interviewId
+                    }
                     openWindow(id: "main")
                     dismissWindow()
                 } label: {
-                    Label("Show report", systemImage: "doc.text.magnifyingglass")
+                    Label(mode == .interview ? "Show report" : "Show course", systemImage: "doc.text.magnifyingglass")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -103,7 +112,9 @@ struct SessionView: View {
             case .generating:
                 VStack(spacing: 6) {
                     ProgressView()
-                    Text("Analyzing your interview… This usually takes a minute or two.")
+                    Text(mode.choose(interview: "Analyzing your interview… This usually takes a minute or two.",
+                                     placement: "Checking your level and building your course… This usually takes a few minutes.",
+                                     lesson: "Reviewing your lesson and updating your course… This usually takes a few minutes."))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -126,7 +137,9 @@ struct SessionView: View {
     }
 
     private var displayTitle: String {
-        appState.interviews.first(where: { $0.id == interviewId })?.setup.displayTitle ?? String(localized: "Untitled")
+        guard let session = appState.interviews.first(where: { $0.id == interviewId }) else { return String(localized: "Untitled") }
+        guard let course = appState.course(of: session) else { return session.setup.displayTitle }
+        return "\(course.displayTitle) · \(session.setup.displayTitle)"
     }
 }
 
@@ -179,7 +192,7 @@ private struct LobbyView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button { Task { await model.begin() } } label: {
-                        Label(model.isStarting ? "Starting…" : "Begin interview", systemImage: "play.fill")
+                        Label(model.isStarting ? "Starting…" : model.mode.choose(interview: "Begin interview", placement: "Begin level check", lesson: "Begin lesson"), systemImage: "play.fill")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)

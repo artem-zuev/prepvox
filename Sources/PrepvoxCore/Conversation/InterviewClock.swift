@@ -13,43 +13,52 @@ public struct TimeNote: Equatable, Sendable {
 }
 
 public struct InterviewClock: Sendable {
-    private static let wrapUpWindow: TimeInterval = 180
-
     private let plan: InterviewPlan
     private let duration: TimeInterval
+    private let mode: SessionMode
 
-    public init(plan: InterviewPlan, durationMinutes: Int) {
+    public init(plan: InterviewPlan, durationMinutes: Int, mode: SessionMode = .interview) {
         self.plan = plan
         self.duration = TimeInterval(durationMinutes * 60)
+        self.mode = mode
     }
 
     public func note(elapsed: TimeInterval) -> TimeNote {
         let phase = phase(at: elapsed)
         var text = "Elapsed \(Self.format(elapsed)) of \(Self.format(duration))."
-        if let block = block(at: elapsed) {
-            text += " Current plan block: \(block.title)."
+        if let index = plan.blockIndex(at: elapsed) {
+            text += " Current plan block: \(plan.blocks[index].title)."
         }
         switch phase {
         case .normal: break
-        case .wrapUp: text += " Move to your closing question."
-        case .timeUp: text += " Time is up: thank the candidate and close the interview in one or two sentences."
+        case .wrapUp: text += wrapUpInstruction
+        case .timeUp: text += timeUpInstruction
         }
         return TimeNote(phase: phase, text: text)
     }
 
-    private func phase(at elapsed: TimeInterval) -> TimePhase {
-        if elapsed >= duration { return .timeUp }
-        if elapsed >= duration - Self.wrapUpWindow { return .wrapUp }
-        return .normal
+    private var wrapUpWindow: TimeInterval { mode == .placement ? 60 : 180 }
+
+    private var wrapUpInstruction: String {
+        switch mode {
+        case .interview: " Move to your closing question."
+        case .placement: " Ask one last question."
+        case .lesson: " Start wrapping up: briefly recap what the student practiced today."
+        }
     }
 
-    private func block(at elapsed: TimeInterval) -> PlanBlock? {
-        var end: TimeInterval = 0
-        for block in plan.blocks {
-            end += TimeInterval(block.minutes * 60)
-            if end > elapsed { return block }
+    private var timeUpInstruction: String {
+        switch mode {
+        case .interview: " Time is up: thank the candidate and close the interview in one or two sentences."
+        case .placement: " Time is up: thank the student, say that the results will be ready in a minute, and close in one or two sentences."
+        case .lesson: " Time is up: thank the student and close the lesson in one or two sentences."
         }
-        return plan.blocks.last
+    }
+
+    private func phase(at elapsed: TimeInterval) -> TimePhase {
+        if elapsed >= duration { return .timeUp }
+        if elapsed >= duration - wrapUpWindow { return .wrapUp }
+        return .normal
     }
 
     private static func format(_ seconds: TimeInterval) -> String {

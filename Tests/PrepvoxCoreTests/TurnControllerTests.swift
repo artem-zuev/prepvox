@@ -51,10 +51,10 @@ private final class FakeLLM: InterviewerLLM {
     private let recognizer = FakeRecognizer()
     private var time: TimeInterval = 0
 
-    private func makeController(minutes: Int = 30) -> TurnController {
+    private func makeController(minutes: Int = 30, mode: SessionMode = .interview) -> TurnController {
         let plan = InterviewPlan(blocks: [PlanBlock(title: "Intro", goal: "", minutes: minutes, sampleQuestions: [])], openingLine: opening)
         return TurnController(
-            history: ConversationHistory(openingLine: opening), openingLine: opening,
+            history: ConversationHistory(openingLine: opening, mode: mode), openingLine: opening,
             clock: InterviewClock(plan: plan, durationMinutes: minutes), llm: llm,
             speech: speech, recognizer: recognizer,
             silenceToPrefetch: 0.8, silenceToCommit: 2.0,
@@ -303,6 +303,16 @@ private final class FakeLLM: InterviewerLLM {
             Message(role: .assistant, content: "Hello! [interrupted by the candidate]"),
         ])
         #expect(controller.state == .listening)
+    }
+
+    @Test func interruptOpeningKeepsLessonMode() async {
+        let controller = makeController(mode: .lesson)
+        controller.start()
+        speech.startPhrase(0)
+        controller.interrupt()
+        await settle()
+        #expect(controller.history.messages.first == Message(role: .user, content: "[Lesson starts]"))
+        #expect(controller.history.mode == .lesson)
     }
 
     @Test func wrapUpAndTimeUp() async throws {

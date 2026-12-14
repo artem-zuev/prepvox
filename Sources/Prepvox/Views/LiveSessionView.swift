@@ -18,6 +18,11 @@ struct LiveSessionView: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            if let plan = model.interview?.plan, !plan.cardBlocks.isEmpty {
+                LessonCardsPanel(plan: plan, elapsedSeconds: model.elapsedSeconds)
+                    .frame(width: 380)
+                Divider()
+            }
             VStack(spacing: 16) {
                 stage
                 controls
@@ -27,7 +32,7 @@ struct LiveSessionView: View {
             TranscriptView(model: model, controller: controller)
                 .frame(width: 300)
         }
-        .alert("End the interview?", isPresented: $confirmingEnd) {
+        .alert(model.mode.choose(interview: "End the interview?", placement: "End the level check?", lesson: "End the lesson?"), isPresented: $confirmingEnd) {
             Button("End", role: .destructive) { model.end() }
             Button("Continue", role: .cancel) {}
         }
@@ -38,7 +43,7 @@ struct LiveSessionView: View {
             Spacer(minLength: 0)
             VStack(spacing: 12) {
                 InterviewerAvatar(speaking: controller.displayState == .speaking, persona: model.teacherPersona)
-                Text("Interviewer").font(.title3.weight(.semibold))
+                Text(model.mode == .interview ? "Interviewer" : "Teacher").font(.title3.weight(.semibold))
                 if let status {
                     HStack(spacing: 6) {
                         Circle().fill(status.color).frame(width: 8, height: 8)
@@ -115,7 +120,7 @@ struct LiveSessionView: View {
     private var hint: String? {
         switch controller.displayState {
         case .speaking:
-            String(localized: "Mic is off while the interviewer speaks")
+            model.mode == .interview ? String(localized: "Mic is off while the interviewer speaks") : String(localized: "Mic is off while the teacher speaks")
         case .listening:
             String(localized: "Your answer ends after \(model.silenceToCommit.formatted(.number.precision(.fractionLength(0...1)))) s of silence")
         case .thinking:
@@ -133,7 +138,7 @@ struct LiveSessionView: View {
                 .disabled(controller.state != .listening)
             Button("Interrupt") { controller.interrupt() }
                 .disabled(controller.displayState != .speaking)
-            Button("End interview", role: .destructive) { confirmingEnd = true }
+            Button(model.mode.choose(interview: "End interview", placement: "End level check", lesson: "End lesson"), role: .destructive) { confirmingEnd = true }
                 .tint(.red)
         }
         .buttonStyle(.bordered)
@@ -270,7 +275,7 @@ private struct TranscriptView: View {
     private func caption(for speaker: Speaker, at time: TimeInterval) -> some View {
         Group {
             switch speaker {
-            case .interviewer: Text("Interviewer · \(clockText(Int(time)))").foregroundStyle(.secondary)
+            case .interviewer: Text("\(model.mode == .interview ? String(localized: "Interviewer") : String(localized: "Teacher")) · \(clockText(Int(time)))").foregroundStyle(.secondary)
             case .candidate: Text("You · \(clockText(Int(time)))").foregroundStyle(.blue)
             }
         }

@@ -55,3 +55,18 @@ import Testing
         #expect(history.messages.last?.role == .user)
     }
 }
+
+@Suite struct LessonHistoryTests {
+    private let note = TimeNote(phase: .normal, text: "Elapsed 1:00 of 30:00.")
+
+    @Test func lessonStartAndSilence() {
+        var history = ConversationHistory(openingLine: "Hallo!", mode: .lesson)
+        history.appendCandidate(" ", note: note)
+        #expect(history.messages.first?.content == "[Lesson starts]")
+        #expect(history.messages.last?.content == "[The student said nothing]\n\n<time>Elapsed 1:00 of 30:00.</time>")
+    }
+
+    @Test func placementStart() {
+        #expect(ConversationHistory(openingLine: "Hallo!", mode: .placement).messages.first?.content == "[Level check starts]")
+    }
+}

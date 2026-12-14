@@ -98,6 +98,7 @@ final class SessionModel {
         didSet { appState.settings.transcriptMode = transcriptMode }
     }
 
+    var mode: SessionMode { (interview ?? appState.interviews.first { $0.id == interviewId })?.mode ?? .interview }
     var interviewLanguageCode: String { languageCode(interview?.setup.interviewLanguage) }
     var nativeLanguageCode: String { languageCode(interview?.setup.nativeLanguage) }
 
@@ -126,7 +127,7 @@ final class SessionModel {
     func prepare() async {
         guard controller == nil else { return }
         stage = .preparing
-        guard var interview = appState.interviews.first(where: { $0.id == interviewId }) else {
+        guard let interview = appState.interviews.first(where: { $0.id == interviewId }) else {
             stage = .missing
             return
         }
@@ -140,11 +141,12 @@ final class SessionModel {
             return
         }
         do {
-            let plan = try await PlanGenerator(client: ClaudeClient(apiKey: key))
-                .makePlan(setup: interview.setup, settings: appState.settings)
-            interview.plan = plan
-            try appState.save(interview)
-            self.interview = interview
+            let plan = try await appState.makePlan(for: interview, client: ClaudeClient(apiKey: key))
+            guard let updated = try appState.update(interview: interviewId, { $0.plan = plan }) else {
+                stage = .missing
+                return
+            }
+            self.interview = updated
             stage = .lobby
         } catch {
             if Task.isCancelled { return }
@@ -153,8 +155,9 @@ final class SessionModel {
     }
 
     func begin() async {
-        guard phase == .lobby, !isStarting, interview?.status == .draft,
-              let setup = interview?.setup, let plan = interview?.plan else { return }
+        guard phase == .lobby, !isStarting, let session = interview, session.status == .draft,
+              let plan = session.plan, appState.interviews.contains(where: { $0.id == interviewId }) else { return }
+        let setup = session.setup
         appState.activeSessionID = interviewId
         isStarting = true
         defer { isStarting = false }
@@ -227,13 +230,13 @@ final class SessionModel {
             speechOutput = SwitchableSpeechOutput(AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player))
         }
         let controller = TurnController(
-            history: ConversationHistory(openingLine: plan.openingLine),
+            history: ConversationHistory(openingLine: plan.openingLine, mode: session.mode),
             openingLine: plan.openingLine,
-            clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes),
+            clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes, mode: session.mode),
             llm: ClaudeInterviewer(
                 client: ClaudeClient(apiKey: key),
                 model: settings.interviewModel,
-                system: Prompts.interviewSystem(basePrompt: settings.interviewerPrompt, setup: setup, plan: plan)
+                system: appState.systemPrompt(for: session, plan: plan)
             ),
             speech: speechOutput,
             recognizer: listener,
@@ -417,7 +420,10 @@ final class SessionModel {
         savedTurns = controller.turns
         self.interview = interview
         do {
-            try appState.save(interview)
+            try appState.update(interview: interviewId) {
+                $0.turns = interview.turns
+                $0.status = interview.status
+            }
             saveError = nil
         } catch {
             saveError = String(localized: "Could not save the interview: \(error.localizedDescription)")

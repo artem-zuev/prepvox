@@ -36,59 +36,60 @@ struct NewInterviewView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Position") {
-                TextField("Title", text: $title, prompt: Text("e.g. Senior Backend Engineer at Lumora"))
-            }
-            Section {
-                TextEditor(text: $vacancy)
-                    .frame(minHeight: 160)
-                    .scrollContentBackground(.hidden)
-            } header: {
-                Text("Vacancy")
-            } footer: {
-                Text("Paste the job description.")
-            }
-            Section {
-                TextEditor(text: $resume)
-                    .frame(minHeight: 200)
-                    .scrollContentBackground(.hidden)
-            } header: {
-                Text("Resume")
-            } footer: {
-                Text("Paste your resume as plain text.")
-            }
-            Section("Interview") {
-                SettingsRow("Interview language", systemImage: "text.bubble") {
-                    Picker("Interview language", selection: $interviewLanguage) {
-                        ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
+        VStack(spacing: 0) {
+            Form {
+                Section("Position") {
+                    TextField("Title", text: $title, prompt: Text("e.g. Senior Backend Engineer at Lumora"))
                 }
-                SettingsRow("Native language", systemImage: "character.book.closed") {
-                    Picker("Native language", selection: $nativeLanguage) {
-                        ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
+                Section {
+                    TextEditor(text: $vacancy)
+                        .frame(minHeight: 160)
+                        .scrollContentBackground(.hidden)
+                } header: {
+                    Text("Vacancy")
+                } footer: {
+                    Text("Paste the job description.")
                 }
-                SettingsRow("Length", systemImage: "clock") {
-                    HStack(spacing: 8) {
-                        Text("\(durationMinutes) min").monospacedDigit()
-                        Stepper("Length", value: $durationMinutes, in: 10...90, step: 5)
-                            .labelsHidden()
+                Section {
+                    TextEditor(text: $resume)
+                        .frame(minHeight: 200)
+                        .scrollContentBackground(.hidden)
+                } header: {
+                    Text("Resume")
+                } footer: {
+                    Text("Paste your resume as plain text.")
+                }
+                Section("Interview") {
+                    SettingsRow("Interview language", systemImage: "text.bubble") {
+                        Picker("Interview language", selection: $interviewLanguage) {
+                            ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
                     }
+                    SettingsRow("Native language", systemImage: "character.book.closed") {
+                        Picker("Native language", selection: $nativeLanguage) {
+                            ForEach(LanguageOptions.native, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                    SettingsRow("Length", systemImage: "clock") {
+                        HStack(spacing: 8) {
+                            Text("\(durationMinutes) min").monospacedDigit()
+                            Stepper("Length", value: $durationMinutes, in: 10...90, step: 5)
+                                .labelsHidden()
+                        }
+                    }
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
                 }
             }
-            if let error {
-                Text(error).foregroundStyle(.red)
-            }
-        }
-        .formStyle(.grouped)
-        .safeAreaInset(edge: .bottom) {
+            .formStyle(.grouped)
+            Divider()
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

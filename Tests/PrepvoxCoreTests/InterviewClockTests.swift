@@ -46,3 +46,23 @@ private let threeBlocks = plan([("Intro", 5), ("Experience", 10), ("Technical", 
         #expect(note.text.contains("75:00 of 90:00"))
     }
 }
+
+@Suite struct LessonClockTests {
+    @Test func lessonWrapUpAndTimeUp() {
+        let clock = InterviewClock(plan: threeBlocks, durationMinutes: 30, mode: .lesson)
+        let wrapUp = clock.note(elapsed: 27 * 60 + 1)
+        #expect(wrapUp.phase == .wrapUp)
+        #expect(wrapUp.text.hasSuffix(" Start wrapping up: briefly recap what the student practiced today."))
+        let timeUp = clock.note(elapsed: 30 * 60)
+        #expect(timeUp.text.hasSuffix(" Time is up: thank the student and close the lesson in one or two sentences."))
+    }
+
+    @Test func placementWrapsUpInTheLastMinute() {
+        let clock = InterviewClock(plan: threeBlocks, durationMinutes: 8, mode: .placement)
+        #expect(clock.note(elapsed: 6 * 60 + 30).phase == .normal)
+        let wrapUp = clock.note(elapsed: 7 * 60 + 1)
+        #expect(wrapUp.phase == .wrapUp)
+        #expect(wrapUp.text.hasSuffix(" Ask one last question."))
+        #expect(clock.note(elapsed: 8 * 60).text.contains("the results will be ready"))
+    }
+}

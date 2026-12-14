@@ -3,7 +3,8 @@ import Testing
 @testable import PrepvoxCore
 
 private func makeStorage() -> Storage {
-    Storage(baseURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    Storage(baseURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),
+            remove: { try FileManager.default.removeItem(at: $0) })
 }
 
 private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: InterviewStatus = .draft) -> Interview {
@@ -84,4 +85,85 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
     #expect(try storage.markInProgressAsInterrupted() == [running.id])
     #expect(try storage.load(id: running.id).status == .interrupted)
     #expect(try storage.load(id: done.id).status == .finished)
+}
+
+@Test func courseSaveLoadAndList() throws {
+    let storage = makeStorage()
+    var older = makeCourse(lessonsDone: 2)
+    older.title = "Anna — English"
+    var newer = makeCourse()
+    newer.createdAt = older.createdAt.addingTimeInterval(100)
+    try storage.save(older)
+    try storage.save(newer)
+    #expect(try storage.loadCourse(id: older.id) == older)
+    #expect(try storage.listCourses().map(\.id) == [newer.id, older.id])
+}
+
+@Test func legacyInterviewJSONHasNoCourse() throws {
+    let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"title":"T","vacancy":"V","resume":"R","interviewLanguage":"en-US","nativeLanguage":"ru","durationMinutes":30},"status":"finished","turns":[]}"#
+    let interview = try JSONDecoder().decode(Interview.self, from: Data(json.utf8))
+    #expect(interview.course == nil)
+    #expect(interview.mode == .interview)
+}
+
+@Test func lessonSessionsAreNotInterviews() throws {
+    let storage = makeStorage()
+    let courseId = UUID()
+    var placement = makeInterview()
+    placement.course = CourseLink(courseId: courseId, lesson: 0)
+    var lesson = makeInterview()
+    lesson.course = CourseLink(courseId: courseId, lesson: 3)
+    let interview = makeInterview()
+    for session in [placement, lesson, interview] { try storage.save(session) }
+    let loaded = try storage.list()
+    #expect(Set(loaded.filter { $0.mode == .interview }.map(\.id)) == [interview.id])
+    #expect(try storage.load(id: placement.id).mode == .placement)
+    #expect(try storage.load(id: lesson.id).course == CourseLink(courseId: courseId, lesson: 3))
+    #expect(try storage.load(id: lesson.id).mode == .lesson)
+}
+
+@Test func legacyCourseJSONHasNoTitle() throws {
+    let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"targetLanguage":"en-US","nativeLanguage":"ru","weeks":4,"lessonMinutes":30},"profile":{"difficulties":[],"mastered_topics":[],"interests":[]},"lessons":[]}"#
+    let course = try JSONDecoder().decode(Course.self, from: Data(json.utf8))
+    #expect(course.title == nil)
+    #expect(course.setup.targetLanguage == "en-US")
+}
+
+@Test func deleteInterviewRemovesItsAudio() throws {
+    let storage = makeStorage()
+    let deleted = makeInterview()
+    let kept = makeInterview()
+    try storage.save(deleted)
+    try storage.save(kept)
+    let audio = storage.sessionAudioURL(interviewId: deleted.id)
+    try Data("audio".utf8).write(to: audio)
+    try storage.delete(id: deleted.id)
+    try storage.delete(id: deleted.id)
+    #expect(try storage.list().map(\.id) == [kept.id])
+    #expect(!FileManager.default.fileExists(atPath: audio.path))
+}
+
+@Test func deleteCourseRemovesOnlyItsSessions() throws {
+    let storage = makeStorage()
+    let deleted = makeCourse()
+    let kept = makeCourse()
+    var placement = makeInterview()
+    placement.course = CourseLink(courseId: deleted.id, lesson: 0)
+    var lesson = makeInterview(status: .finished)
+    lesson.course = CourseLink(courseId: deleted.id, lesson: 1)
+    var unfinished = makeInterview()
+    unfinished.course = CourseLink(courseId: deleted.id, lesson: 2)
+    var keptLesson = makeInterview()
+    keptLesson.course = CourseLink(courseId: kept.id, lesson: 1)
+    let interview = makeInterview()
+    try storage.save(deleted)
+    try storage.save(kept)
+    for session in [placement, lesson, unfinished, keptLesson, interview] { try storage.save(session) }
+    let audio = storage.sessionAudioURL(interviewId: lesson.id)
+    try Data("audio".utf8).write(to: audio)
+    try storage.deleteCourse(id: deleted.id)
+    try storage.deleteCourse(id: deleted.id)
+    #expect(try storage.listCourses().map(\.id) == [kept.id])
+    #expect(Set(try storage.list().map(\.id)) == [keptLesson.id, interview.id])
+    #expect(!FileManager.default.fileExists(atPath: audio.path))
 }

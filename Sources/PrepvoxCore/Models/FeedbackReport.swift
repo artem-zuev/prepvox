@@ -48,7 +48,10 @@ public struct FeedbackReport: Codable, Equatable, Sendable {
 }
 
 extension FeedbackReport {
-    public static let jsonSchema: JSONValue = [
+    public static let jsonSchema = schema(categories: ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"])
+    public static let lessonSchema = schema(categories: ["grammar", "wording", "vocabulary", "fluency", "possible_pronunciation"])
+
+    private static func schema(categories: JSONValue) -> JSONValue { [
         "type": "object",
         "properties": [
             "summary": ["type": "string"],
@@ -60,10 +63,7 @@ extension FeedbackReport {
                     "properties": [
                         "turn_id": ["type": "integer"],
                         "quote": ["type": "string"],
-                        "category": [
-                            "type": "string",
-                            "enum": ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"],
-                        ],
+                        "category": ["type": "string", "enum": categories],
                         "issue": ["type": "string"],
                         "better_version": ["type": "string"],
                         "explanation": ["type": "string"],
@@ -76,5 +76,5 @@ extension FeedbackReport {
         ],
         "required": ["summary", "strengths", "items", "focus_areas"],
         "additionalProperties": false,
-    ]
+    ] }
 }

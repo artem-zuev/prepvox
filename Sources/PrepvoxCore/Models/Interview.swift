@@ -84,8 +84,9 @@ public struct Interview: Codable, Identifiable, Sendable {
     public var plan: InterviewPlan?
     public var turns: [Turn]
     public var report: FeedbackReport?
+    public var course: CourseLink?
 
-    public init(id: UUID, createdAt: Date, setup: InterviewSetup, status: InterviewStatus, plan: InterviewPlan?, turns: [Turn], report: FeedbackReport?) {
+    public init(id: UUID, createdAt: Date, setup: InterviewSetup, status: InterviewStatus, plan: InterviewPlan?, turns: [Turn], report: FeedbackReport?, course: CourseLink? = nil) {
         self.id = id
         self.createdAt = createdAt
         self.setup = setup
@@ -93,5 +94,6 @@ public struct Interview: Codable, Identifiable, Sendable {
         self.plan = plan
         self.turns = turns
         self.report = report
+        self.course = course
     }
 }

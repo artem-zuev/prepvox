@@ -12,9 +12,16 @@ final class AppState {
         }
     }
     var interviews: [Interview] = []
+    var courses: [Course] = []
     var activeSessionID: UUID?
+    var sidebar = Sidebar.interviews
     var selectedInterviewID: UUID?
+    var selectedCourseID: UUID?
     var reportStatus: [UUID: ReportStatus] = [:]
+
+    enum Sidebar: Hashable {
+        case interviews, courses
+    }
 
     enum ReportStatus: Equatable {
         case generating
@@ -37,6 +44,7 @@ final class AppState {
 
     func reload() {
         interviews = (try? storage.list()) ?? []
+        courses = (try? storage.listCourses()) ?? []
     }
 
     func create(_ setup: InterviewSetup) throws -> Interview {
@@ -58,10 +66,16 @@ final class AppState {
         let settings = settings
         Task {
             do {
-                let report = try await FeedbackGenerator(client: ClaudeClient(apiKey: key)).makeReport(interview: interview, settings: settings)
-                if var current = interviews.first(where: { $0.id == id }) {
-                    current.report = report
-                    try save(current)
+                let client = ClaudeClient(apiKey: key)
+                let generator = CourseGenerator(client: client, model: settings.planModel)
+                switch interview.mode {
+                case .interview:
+                    let report = try await FeedbackGenerator(client: client).makeReport(interview: interview, settings: settings)
+                    try update(interview: id) { $0.report = report }
+                case .placement:
+                    try await assessPlacement(interview, generator: generator)
+                case .lesson:
+                    try await reviewLesson(interview, generator: generator)
                 }
                 reportStatus[id] = nil
             } catch {
@@ -77,6 +91,35 @@ final class AppState {
         } else {
             interviews.insert(interview, at: 0)
         }
+    }
+
+    @discardableResult
+    func update(interview id: UUID, _ change: (inout Interview) -> Void) throws -> Interview? {
+        guard var interview = interviews.first(where: { $0.id == id }) else { return nil }
+        change(&interview)
+        try save(interview)
+        return interview
+    }
+
+    func isBusy(_ id: UUID) -> Bool {
+        activeSessionID == id || reportStatus[id] == .generating
+    }
+
+    func rename(interview id: UUID, to title: String) throws {
+        try update(interview: id) { $0.setup.title = title }
+    }
+
+    func delete(interview id: UUID) throws {
+        guard !isBusy(id) else { return }
+        do {
+            try storage.delete(id: id)
+        } catch {
+            reload()
+            throw error
+        }
+        interviews.removeAll { $0.id == id }
+        reportStatus[id] = nil
+        if selectedInterviewID == id { selectedInterviewID = nil }
     }
 }
 

@@ -2,9 +2,11 @@ import Foundation
 
 public struct Storage: Sendable {
     private let baseURL: URL
+    private let remove: @Sendable (URL) throws -> Void
 
-    public init(baseURL: URL) {
+    public init(baseURL: URL, remove: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
         self.baseURL = baseURL
+        self.remove = remove
     }
 
     public static func applicationSupport() throws -> Storage {
@@ -25,13 +27,36 @@ public struct Storage: Sendable {
     }
 
     public func list() throws -> [Interview] {
-        let root = baseURL.appendingPathComponent("interviews")
-        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
-        let entries = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-        return entries
-            .compactMap { UUID(uuidString: $0.lastPathComponent) }
+        try ids(in: "interviews")
             .compactMap { try? load(id: $0) }
             .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func save(_ course: Course) throws {
+        let directory = courseDirectory(course.id)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try encode(course).write(to: directory.appendingPathComponent("course.json"), options: .atomic)
+    }
+
+    public func loadCourse(id: UUID) throws -> Course {
+        try JSONDecoder().decode(Course.self, from: Data(contentsOf: courseDirectory(id).appendingPathComponent("course.json")))
+    }
+
+    public func listCourses() throws -> [Course] {
+        try ids(in: "courses")
+            .compactMap { try? loadCourse(id: $0) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func delete(id: UUID) throws {
+        try discard(interviewDirectory(id))
+    }
+
+    public func deleteCourse(id: UUID) throws {
+        for session in try list() where session.course?.courseId == id {
+            try delete(id: session.id)
+        }
+        try discard(courseDirectory(id))
     }
 
     public func answerAudioURL(interviewId: UUID, turnId: Int) -> URL {
@@ -72,6 +97,22 @@ public struct Storage: Sendable {
 
     private func interviewDirectory(_ id: UUID) -> URL {
         baseURL.appendingPathComponent("interviews/\(id.uuidString)")
+    }
+
+    private func courseDirectory(_ id: UUID) -> URL {
+        baseURL.appendingPathComponent("courses/\(id.uuidString)")
+    }
+
+    private func discard(_ directory: URL) throws {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        try remove(directory)
+    }
+
+    private func ids(in folder: String) throws -> [UUID] {
+        let root = baseURL.appendingPathComponent(folder)
+        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .compactMap { UUID(uuidString: $0.lastPathComponent) }
     }
 
     private func encode<T: Encodable>(_ value: T) throws -> Data {

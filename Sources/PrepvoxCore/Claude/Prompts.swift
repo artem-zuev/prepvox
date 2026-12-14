@@ -71,27 +71,12 @@ public enum Prompts {
         let setup = interview.setup
         let native = languageName(setup.nativeLanguage)
         let language = languageName(setup.interviewLanguage)
-        let wordsPerMinute = metrics.wordsPerMinute.map { String(Int($0.rounded())) } ?? "unknown"
-        let fillers = metrics.fillerCount
-            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
-            .map { "\($0.key) ×\($0.value)" }
-            .joined(separator: ", ")
-        let unsureWords = metrics.lowConfidenceWords.joined(separator: ", ")
         let planJSON = interview.plan.map { plan in
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             return String(decoding: try! encoder.encode(plan), as: UTF8.self)
         } ?? "No plan"
-        let transcript = interview.turns
-            .filter { $0.text.contains(where: { !$0.isWhitespace }) }
-            .map { turn in
-                let seconds = Int(turn.startedAt)
-                let time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
-                let speaker = turn.speaker == .interviewer ? "Interviewer" : "Candidate"
-                let marker = turn.speaker == .interviewer && turn.interrupted ? " (interrupted)" : ""
-                return "#\(turn.id) [\(time)] \(speaker): \(turn.text)\(marker)"
-            }
-            .joined(separator: "\n")
+        let transcript = transcript(interview.turns, interviewer: "Interviewer", candidate: "Candidate")
         return """
         Review this mock interview. The candidate is a native \(native) speaker practicing a job interview in \(language). The candidate's answers were transcribed by speech recognition, so some odd words may be recognition errors rather than the candidate's mistakes.
 
@@ -103,11 +88,7 @@ public enum Prompts {
 
         Do not invent problems: if an answer was good, do not force an issue. Prefer the ten to twenty most useful items.
 
-        Fluency metrics computed by the app:
-        - Words per minute: \(wordsPerMinute)
-        - Pauses longer than two seconds: \(metrics.longPauses)
-        - Filler words: \(fillers.isEmpty ? "none" : fillers)
-        - Words the speech recognizer was unsure about: \(unsureWords.isEmpty ? "none" : unsureWords)
+        \(metricsText(metrics))
 
         <vacancy>
         \(setup.vacancy)
@@ -125,5 +106,34 @@ public enum Prompts {
         \(transcript)
         </transcript>
         """
+    }
+
+    static func metricsText(_ metrics: FluencyMetrics) -> String {
+        let wordsPerMinute = metrics.wordsPerMinute.map { String(Int($0.rounded())) } ?? "unknown"
+        let fillers = metrics.fillerCount
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            .map { "\($0.key) ×\($0.value)" }
+            .joined(separator: ", ")
+        let unsureWords = metrics.lowConfidenceWords.joined(separator: ", ")
+        return """
+        Fluency metrics computed by the app:
+        - Words per minute: \(wordsPerMinute)
+        - Pauses longer than two seconds: \(metrics.longPauses)
+        - Filler words: \(fillers.isEmpty ? "none" : fillers)
+        - Words the speech recognizer was unsure about: \(unsureWords.isEmpty ? "none" : unsureWords)
+        """
+    }
+
+    static func transcript(_ turns: [Turn], interviewer: String, candidate: String) -> String {
+        turns
+            .filter { $0.text.contains(where: { !$0.isWhitespace }) }
+            .map { turn in
+                let seconds = Int(turn.startedAt)
+                let time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
+                let speaker = turn.speaker == .interviewer ? interviewer : candidate
+                let marker = turn.speaker == .interviewer && turn.interrupted ? " (interrupted)" : ""
+                return "#\(turn.id) [\(time)] \(speaker): \(turn.text)\(marker)"
+            }
+            .joined(separator: "\n")
     }
 }

@@ -11,16 +11,53 @@ extension InterviewSetup {
 struct InterviewListView: View {
     @Environment(AppState.self) private var appState
     @State private var showingNew = false
+    @State private var showingNewCourse = false
+    @State private var renaming: ListItem?
+    @State private var newTitle = ""
+    @State private var deleting: ListItem?
+    @State private var failure: String?
+
+    private var interviews: [Interview] { appState.interviews.filter { $0.mode == .interview } }
 
     var body: some View {
         @Bindable var appState = appState
         NavigationSplitView {
-            List(appState.interviews, selection: $appState.selectedInterviewID) { interview in
-                InterviewRow(interview: interview)
+            Group {
+                switch appState.sidebar {
+                case .interviews:
+                    List(interviews, selection: $appState.selectedInterviewID) { interview in
+                        InterviewRow(interview: interview)
+                            .contextMenu { itemActions(ListItem(interview)) }
+                    }
+                    .onDeleteCommand {
+                        if let interview = interviews.first(where: { $0.id == appState.selectedInterviewID }) { confirmDelete(ListItem(interview)) }
+                    }
+                case .courses:
+                    List(appState.courses, selection: $appState.selectedCourseID) { course in
+                        CourseRow(course: course)
+                            .contextMenu { itemActions(ListItem(course)) }
+                    }
+                    .onDeleteCommand {
+                        if let course = appState.courses.first(where: { $0.id == appState.selectedCourseID }) { confirmDelete(ListItem(course)) }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                Picker("Mode", selection: $appState.sidebar) {
+                    Text("Interviews").tag(AppState.Sidebar.interviews)
+                    Text("Courses").tag(AppState.Sidebar.courses)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: 280)
             .toolbar {
-                Button("New Interview", systemImage: "plus") { showingNew = true }
+                switch appState.sidebar {
+                case .interviews: Button("New Interview", systemImage: "plus") { showingNew = true }
+                case .courses: Button("New Course", systemImage: "plus") { showingNewCourse = true }
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 HStack {
@@ -39,9 +76,11 @@ struct InterviewListView: View {
                 .padding(.bottom, 10)
             }
         } detail: {
-            if let interview = appState.interviews.first(where: { $0.id == appState.selectedInterviewID }) {
+            if appState.sidebar == .courses {
+                courseDetail
+            } else if let interview = interviews.first(where: { $0.id == appState.selectedInterviewID }) {
                 InterviewDetailView(interview: interview)
-            } else if appState.interviews.isEmpty {
+            } else if interviews.isEmpty {
                 ContentUnavailableView {
                     Label("No interviews yet", systemImage: "mic.badge.plus")
                 } description: {
@@ -57,7 +96,133 @@ struct InterviewListView: View {
         .sheet(isPresented: $showingNew) {
             NewInterviewView(settings: appState.settings) { appState.selectedInterviewID = $0.id }
         }
+        .sheet(isPresented: $showingNewCourse) {
+            NewCourseView(settings: appState.settings) { appState.selectedCourseID = $0.id }
+        }
+        .alert("Rename", isPresented: isShown($renaming), presenting: renaming) { item in
+            TextField(item.placeholder, text: $newTitle)
+            Button("Rename") { rename(item) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert(deleting.map { String(localized: "Delete “\($0.displayTitle)”?") } ?? "", isPresented: isShown($deleting), presenting: deleting) { item in
+            Button("Move to Trash", role: .destructive) { delete(item) }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(item.isCourse
+                 ? "The course, its level check and all its lessons with their recordings will be moved to the Trash."
+                 : "The interview and its recording will be moved to the Trash.")
+        }
+        .alert(failure ?? "", isPresented: isShown($failure)) {
+            Button("OK") {}
+        }
         .frame(minWidth: 960, minHeight: 620)
+    }
+
+    @ViewBuilder
+    private func itemActions(_ item: ListItem) -> some View {
+        Button("Rename…") {
+            newTitle = item.title
+            renaming = item
+        }
+        Button("Delete…", role: .destructive) { confirmDelete(item) }
+            .disabled(isBusy(item))
+    }
+
+    private func isBusy(_ item: ListItem) -> Bool {
+        item.isCourse ? appState.isBusy(course: item.id) : appState.isBusy(item.id)
+    }
+
+    private func confirmDelete(_ item: ListItem) {
+        if !isBusy(item) { deleting = item }
+    }
+
+    private func rename(_ item: ListItem) {
+        do {
+            if item.isCourse {
+                try appState.rename(course: item.id, to: newTitle)
+            } else {
+                try appState.rename(interview: item.id, to: newTitle)
+            }
+        } catch {
+            failure = String(localized: "Could not rename: \(error.localizedDescription)")
+        }
+    }
+
+    private func delete(_ item: ListItem) {
+        do {
+            if item.isCourse {
+                try appState.delete(course: item.id)
+            } else {
+                try appState.delete(interview: item.id)
+            }
+        } catch {
+            failure = String(localized: "Could not move to the Trash: \(error.localizedDescription)")
+        }
+    }
+
+    private func isShown<T>(_ value: Binding<T?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+
+    @ViewBuilder
+    private var courseDetail: some View {
+        if let course = appState.courses.first(where: { $0.id == appState.selectedCourseID }) {
+            CourseView(course: course)
+        } else if appState.courses.isEmpty {
+            ContentUnavailableView {
+                Label("No courses yet", systemImage: "graduationcap")
+            } description: {
+                Text("Learn a language with spoken lessons planned for your level.")
+            } actions: {
+                Button("Create course") { showingNewCourse = true }
+                    .buttonStyle(.borderedProminent)
+            }
+        } else {
+            ContentUnavailableView("Select a course", systemImage: "sidebar.left")
+        }
+    }
+}
+
+private struct ListItem {
+    let id: UUID
+    let isCourse: Bool
+    let title: String
+    let displayTitle: String
+    let placeholder: String
+
+    init(_ interview: Interview) {
+        id = interview.id
+        isCourse = false
+        title = interview.setup.title
+        displayTitle = interview.setup.displayTitle
+        placeholder = String(localized: "Untitled")
+    }
+
+    init(_ course: Course) {
+        id = course.id
+        isCourse = true
+        title = course.title ?? ""
+        displayTitle = course.displayTitle
+        placeholder = LanguageOptions.name(course.setup.targetLanguage)
+    }
+}
+
+private struct CourseRow: View {
+    let course: Course
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(course.displayTitle)
+                .font(.headline)
+                .lineLimit(1)
+            Text(course.progressText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(course.createdAt.formatted(date: .abbreviated, time: .omitted))
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 4)
     }
 }
 
