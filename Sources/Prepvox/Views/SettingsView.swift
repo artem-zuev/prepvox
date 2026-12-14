@@ -297,7 +297,7 @@ private struct ElevenLabsPane: View {
                     } else {
                         let listed = voices.filter { $0.id != ElevenLabsClient.defaultVoiceId }
                         Picker("Voice", selection: $appState.settings.elevenLabsVoiceId) {
-                            Text("George (default)").tag(String?.none)
+                            Text("Eldrin (default)").tag(String?.none)
                             ForEach(listed) { Text($0.name).tag(String?.some($0.id)) }
                             if let id = appState.settings.elevenLabsVoiceId, !listed.contains(where: { $0.id == id }) {
                                 Text("Unavailable voice").tag(String?.some(id))

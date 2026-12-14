@@ -16,7 +16,7 @@ public enum ElevenLabsError: Error, Equatable {
 }
 
 public struct ElevenLabsClient: Sendable {
-    public static let defaultVoiceId = "JBFqnCBsd6RMkjVDRZzb"
+    public static let defaultVoiceId = "6WwXjDDEMyNmFG95zycZ"
     private static let api = URL(string: "https://api.elevenlabs.io/v1")!
     private static let chunkSize = 4800
 
