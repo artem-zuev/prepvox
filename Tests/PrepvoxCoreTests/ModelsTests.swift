@@ -61,6 +61,16 @@ import Testing
     #expect(settings.silenceToCommit == 3.0)
     #expect(settings.interviewModel == "claude-sonnet-5-5")
     #expect(settings.planModel == "claude-opus-5-5")
+    #expect(settings.transcriptMode == .both)
+}
+
+@Test func transcriptModeRoundTripsAndIgnoresLegacyKey() throws {
+    var settings = AppSettings()
+    settings.transcriptMode = .translation
+    let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+    #expect(decoded.transcriptMode == .translation)
+    let legacy = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"showTranslation":false}"#.utf8))
+    #expect(legacy.transcriptMode == .both)
 }
 
 @Test func settingsDecodeMissingKeysAsDefaults() throws {

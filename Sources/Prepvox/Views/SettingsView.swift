@@ -164,10 +164,13 @@ private struct InterviewPane: View {
                             .labelsHidden()
                     }
                 }
-                SettingsRow("Show translation", subtitle: "Show the transcript in both languages", systemImage: "translate") {
-                    Toggle("Show translation", isOn: $appState.settings.showTranslation)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
+                SettingsRow("Transcript", subtitle: "Languages shown in the live transcript", systemImage: "translate") {
+                    Picker("Transcript", selection: $appState.settings.transcriptMode) {
+                        ForEach(TranscriptMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
                 }
             } header: {
                 Text("Defaults")
@@ -348,5 +351,15 @@ private struct KeyRow: View {
     private func show(_ text: String, _ color: Color) {
         status = text
         statusColor = color
+    }
+}
+
+extension TranscriptMode {
+    var title: String {
+        switch self {
+        case .both: String(localized: "Both languages")
+        case .original: String(localized: "Interview language only")
+        case .translation: String(localized: "Native language only")
+        }
     }
 }
