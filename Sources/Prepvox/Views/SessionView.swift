@@ -6,6 +6,7 @@ struct SessionView: View {
     let interviewId: UUID
     @Environment(AppState.self) private var appState
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
     @State private var model: SessionModel?
     @State private var attempt = 0
 
@@ -64,7 +65,7 @@ struct SessionView: View {
             VStack(spacing: 14) {
                 IconTile(systemImage: "checkmark", tint: .green, size: 44)
                 Text("Interview finished").font(.title2.bold())
-                Text("Feedback arrives in a later version").foregroundStyle(.secondary)
+                reportState
                 HStack(spacing: 32) {
                     stat("\(model.controller?.turns.count ?? 0)", title: "Turns")
                     stat(clockText(model.elapsedSeconds), title: "Duration")
@@ -80,6 +81,41 @@ struct SessionView: View {
         }
         .frame(maxWidth: 420)
         .padding(24)
+    }
+
+    @ViewBuilder
+    private var reportState: some View {
+        if appState.interviews.first(where: { $0.id == interviewId })?.report != nil {
+            VStack(spacing: 10) {
+                Text("Your feedback is ready").foregroundStyle(.secondary)
+                Button {
+                    appState.selectedInterviewID = interviewId
+                    openWindow(id: "main")
+                    dismissWindow()
+                } label: {
+                    Label("Show report", systemImage: "doc.text.magnifyingglass")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        } else {
+            switch appState.reportStatus[interviewId] {
+            case .generating:
+                VStack(spacing: 6) {
+                    ProgressView()
+                    Text("Analyzing your interview… This usually takes a minute or two.")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            case .failed(let message):
+                VStack(spacing: 8) {
+                    Text(message).foregroundStyle(.red)
+                    Button("Try again") { appState.generateReport(for: interviewId) }
+                }
+            case nil:
+                EmptyView()
+            }
+        }
     }
 
     private func stat(_ value: String, title: LocalizedStringKey) -> some View {
