@@ -83,6 +83,7 @@ final class SessionModel {
     private var closed = false
     private var translator: AppleTranslator?
     private var translating: Set<String> = []
+    private var untranslatable: Set<String> = []
 
     init(interviewId: UUID, appState: AppState) {
         self.interviewId = interviewId
@@ -252,13 +253,16 @@ final class SessionModel {
 
     private func requestTranslations(of texts: [String]) {
         guard let translator else { return }
-        for text in texts where !text.isEmpty && translations[text] == nil && !translating.contains(text) {
+        for text in texts where !text.isEmpty && translations[text] == nil && !translating.contains(text) && !untranslatable.contains(text) {
             translating.insert(text)
             Task { [weak self] in
                 let translated = await translator.translate(text)
                 guard let self else { return }
                 translating.remove(text)
-                guard let translated else { return }
+                guard let translated else {
+                    untranslatable.insert(text)
+                    return
+                }
                 translations[text] = translated
                 save()
             }
