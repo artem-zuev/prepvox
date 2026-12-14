@@ -51,7 +51,7 @@ struct SessionView: View {
             }
             .padding()
         case .lobby, .blocked:
-            if let interview = model.interview { lobby(model, setup: interview.setup) }
+            if let interview = model.interview { LobbyView(model: model, title: displayTitle, interview: interview) }
         case .running:
             if let controller = model.controller { LiveSessionView(model: model, controller: controller) }
         case .finished:
@@ -59,22 +59,72 @@ struct SessionView: View {
         }
     }
 
-    private func lobby(_ model: SessionModel, setup: InterviewSetup) -> some View {
+    private func finished(_ model: SessionModel) -> some View {
+        Card {
+            VStack(spacing: 14) {
+                IconTile(systemImage: "checkmark", tint: .green, size: 44)
+                Text("Interview finished").font(.title2.bold())
+                Text("Feedback arrives in a later version").foregroundStyle(.secondary)
+                HStack(spacing: 32) {
+                    stat("\(model.controller?.turns.count ?? 0)", title: "Turns")
+                    stat(clockText(model.elapsedSeconds), title: "Duration")
+                }
+                if let error = model.saveError {
+                    Text(error).foregroundStyle(.red)
+                }
+                Button("Close") { dismissWindow() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: 420)
+        .padding(24)
+    }
+
+    private func stat(_ value: String, title: LocalizedStringKey) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.title.bold()).monospacedDigit()
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var displayTitle: String {
+        appState.interviews.first(where: { $0.id == interviewId })?.setup.displayTitle ?? String(localized: "Untitled")
+    }
+}
+
+private struct LobbyDevices {
+    let inputs = AudioDevices.inputs()
+    let outputs = AudioDevices.outputs()
+    let defaultInputID = AudioDevices.defaultInputID()
+    let defaultOutputID = AudioDevices.defaultOutputID()
+}
+
+private struct LobbyView: View {
+    let model: SessionModel
+    let title: String
+    let interview: Interview
+    @Environment(AppState.self) private var appState
+    @State private var devices: LobbyDevices?
+
+    var body: some View {
+        let setup = interview.setup
         let settings = appState.settings
-        let inputs = AudioDevices.inputs()
-        let outputs = AudioDevices.outputs()
-        return Card {
+        Card {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(displayTitle).font(.title2.bold())
+                    Text(title).font(.title2.bold())
                     Text("\(LanguageOptions.name(setup.interviewLanguage)) → \(LanguageOptions.name(setup.nativeLanguage)) · \(setup.durationMinutes) min")
                         .foregroundStyle(.secondary)
                 }
-                SettingsRow("Microphone", subtitle: AudioPane.deviceSubtitle(for: settings.inputDeviceUID, in: inputs, defaultID: AudioDevices.defaultInputID()), systemImage: "mic.fill") {
-                    selectedDeviceName(settings.inputDeviceUID, in: inputs)
-                }
-                SettingsRow("Speakers or headphones", subtitle: AudioPane.deviceSubtitle(for: settings.outputDeviceUID, in: outputs, defaultID: AudioDevices.defaultOutputID()), systemImage: "speaker.wave.2.fill") {
-                    selectedDeviceName(settings.outputDeviceUID, in: outputs)
+                if let devices {
+                    SettingsRow("Microphone", subtitle: AudioPane.deviceSubtitle(for: settings.inputDeviceUID, in: devices.inputs, defaultID: devices.defaultInputID), systemImage: "mic.fill") {
+                        selectedDeviceName(settings.inputDeviceUID, in: devices.inputs)
+                    }
+                    SettingsRow("Speakers or headphones", subtitle: AudioPane.deviceSubtitle(for: settings.outputDeviceUID, in: devices.outputs, defaultID: devices.defaultOutputID), systemImage: "speaker.wave.2.fill") {
+                        selectedDeviceName(settings.outputDeviceUID, in: devices.outputs)
+                    }
                 }
                 SettingsRow("Use headphones so the interviewer's voice doesn't reach your microphone.", systemImage: "headphones", tint: .orange)
                 if let error = model.lobbyError {
@@ -97,12 +147,13 @@ struct SessionView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.extraLarge)
-                    .disabled(model.isStarting)
+                    .disabled(model.isStarting || interview.status != .draft)
                 }
             }
         }
         .frame(maxWidth: 520)
         .padding(24)
+        .onAppear { devices = LobbyDevices() }
     }
 
     @ViewBuilder
@@ -110,36 +161,5 @@ struct SessionView: View {
         if let name = devices.first(where: { $0.uid == uid })?.name {
             Text(name).foregroundStyle(.secondary)
         }
-    }
-
-    private func finished(_ model: SessionModel) -> some View {
-        Card {
-            VStack(spacing: 14) {
-                IconTile(systemImage: "checkmark", tint: .green, size: 44)
-                Text("Interview finished").font(.title2.bold())
-                Text("Feedback arrives in a later version").foregroundStyle(.secondary)
-                HStack(spacing: 32) {
-                    stat("\(model.controller?.turns.count ?? 0)", title: "Turns")
-                    stat(clockText(model.elapsedSeconds), title: "Duration")
-                }
-                Button("Close") { dismissWindow() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: 420)
-        .padding(24)
-    }
-
-    private func stat(_ value: String, title: LocalizedStringKey) -> some View {
-        VStack(spacing: 2) {
-            Text(value).font(.title.bold()).monospacedDigit()
-            Text(title).font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private var displayTitle: String {
-        appState.interviews.first(where: { $0.id == interviewId })?.setup.displayTitle ?? String(localized: "Untitled")
     }
 }

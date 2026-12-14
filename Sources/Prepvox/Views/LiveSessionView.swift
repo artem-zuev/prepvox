@@ -7,8 +7,7 @@ func clockText(_ seconds: Int) -> String {
 
 private extension TurnController {
     var displayState: TurnState {
-        guard state == .speaking, let last = turns.last, last.speaker == .interviewer, !last.text.isEmpty, !liveAnswer.isEmpty else { return state }
-        return .thinking
+        state == .speaking && isAwaitingAudio ? .thinking : state
     }
 }
 
@@ -56,7 +55,7 @@ struct LiveSessionView: View {
             Spacer(minLength: 12)
             HStack {
                 Spacer()
-                youTile
+                YouTile(model: model, speaking: controller.displayState == .speaking, hint: hint)
             }
         }
         .padding(14)
@@ -111,23 +110,6 @@ struct LiveSessionView: View {
         }
     }
 
-    private var youTile: some View {
-        let speaking = controller.displayState == .speaking
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("You").font(.headline)
-            LevelBars(level: speaking ? 0 : model.level, active: !speaking && model.voiceActive)
-            if let hint {
-                Text(hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(12)
-        .frame(width: 150, alignment: .leading)
-        .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
-    }
-
     private var hint: String? {
         switch controller.displayState {
         case .speaking:
@@ -155,6 +137,28 @@ struct LiveSessionView: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
+    }
+}
+
+private struct YouTile: View {
+    let model: SessionModel
+    let speaking: Bool
+    let hint: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("You").font(.headline)
+            LevelBars(level: speaking ? 0 : model.level, active: !speaking && model.voiceActive)
+            if let hint {
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(width: 150, alignment: .leading)
+        .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -265,7 +269,8 @@ private struct TranscriptView: View {
     }
 
     private func text(for turn: Turn) -> String {
-        let inProgress = turn.speaker == .interviewer && turn.text.isEmpty && turn.id == controller.turns.last?.id
+        let inProgress = turn.speaker == .interviewer && turn.id == controller.turns.last?.id
+            && (controller.displayState == .speaking || turn.text.isEmpty)
         return inProgress ? controller.currentPhrase : turn.text
     }
 }
