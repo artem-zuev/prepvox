@@ -88,7 +88,8 @@ final class SessionModel {
     private(set) var silenceToCommit: TimeInterval = 0
     private(set) var microphoneWarning: String?
     private(set) var recognitionError: String?
-    private(set) var fallbackWarning: String?
+    private(set) var voiceFallbackWarning: String?
+    private(set) var recognitionFallbackWarning: String?
     private(set) var saveError: String?
     private(set) var translations: [String: String] = [:]
     private(set) var translationAvailable = false
@@ -218,7 +219,7 @@ final class SessionModel {
         let speechOutput: SwitchableSpeechOutput
         if let elevenLabs {
             let synthesizer = ElevenLabsSynthesizer(client: elevenLabs, voiceId: settings.elevenLabsVoiceId ?? ElevenLabsClient.defaultVoiceId, player: player)
-            synthesizer.onFailure = { [weak self] _ in self?.fallBackToApple() }
+            synthesizer.onFailure = { [weak self] _ in self?.fallBackToAppleVoice() }
             speechOutput = SwitchableSpeechOutput(synthesizer)
         } else {
             speechOutput = SwitchableSpeechOutput(AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player))
@@ -280,19 +281,24 @@ final class SessionModel {
                 self?.controller?.handle(event)
             }
             guard let self, self.stage == .running, let failure = recognizer.failure else { return }
-            if recognizer is ElevenLabsRecognizer {
-                fallBackToApple()
+            if recognizer is ElevenLabsRecognizer, recognitionFallbackWarning == nil {
+                fallBackToAppleRecognition()
             } else {
                 recognitionError = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
             }
         }
     }
 
-    private func fallBackToApple() {
-        guard stage == .running, fallbackWarning == nil, let listener, let speechOutput, let player,
+    private func fallBackToAppleVoice() {
+        guard stage == .running, voiceFallbackWarning == nil, let speechOutput, let player,
               let language = interview?.setup.interviewLanguage else { return }
-        fallbackWarning = String(localized: "ElevenLabs is unavailable — switched to the Mac's voice and speech recognition")
+        voiceFallbackWarning = String(localized: "ElevenLabs voice is unavailable — using the Mac's voice")
         speechOutput.replace(with: AppleSpeechSynthesizer(language: language, player: player))
+    }
+
+    private func fallBackToAppleRecognition() {
+        guard let listener, let language = interview?.setup.interviewLanguage else { return }
+        recognitionFallbackWarning = String(localized: "ElevenLabs recognition is unavailable — using the Mac's speech recognition")
         let failed = listener.speech
         let apple = AppleSpeechRecognizer(locale: Locale(identifier: language))
         Task { [weak self] in
