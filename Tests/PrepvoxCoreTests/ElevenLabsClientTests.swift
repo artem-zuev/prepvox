@@ -25,6 +25,7 @@ extension NetworkTests {
             _ = await collect(client.streamSpeech(text: "How are you?", voiceId: "voice123", previousText: "Hello."))
             let request = try #require(StubURLProtocol.requests.first)
             #expect(request.httpMethod == "POST")
+            #expect(request.timeoutInterval == 10)
             #expect(request.url?.absoluteString == "https://api.elevenlabs.io/v1/text-to-speech/voice123/stream?output_format=pcm_24000")
             #expect(request.value(forHTTPHeaderField: "xi-api-key") == "xi-test")
             #expect(request.value(forHTTPHeaderField: "content-type") == "application/json")

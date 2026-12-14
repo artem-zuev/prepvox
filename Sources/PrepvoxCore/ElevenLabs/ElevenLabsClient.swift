@@ -61,6 +61,7 @@ public struct ElevenLabsClient: Sendable {
             .appending(path: "stream")
             .appending(queryItems: [URLQueryItem(name: "output_format", value: "pcm_24000")]))
         request.httpMethod = "POST"
+        request.timeoutInterval = 10
         request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try? JSONEncoder().encode(SpeechBody(text: text, previousText: previousText))

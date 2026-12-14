@@ -33,6 +33,11 @@ public enum RealtimeSTTEvent: Equatable, Sendable {
     case error(String)
     case other
 
+    private static let errorTypes: Set = [
+        "error", "auth_error", "quota_exceeded", "transcriber_error", "input_error", "invalid_request",
+        "unaccepted_terms", "rate_limited", "queue_overflow", "resource_exhausted", "chunk_size_exceeded",
+    ]
+
     private struct Message: Decodable {
         struct Word: Decodable {
             var text: String
@@ -70,7 +75,7 @@ public enum RealtimeSTTEvent: Equatable, Sendable {
                 return TimedWord(text: word.text, start: start, end: end, confidence: word.logprob.map { exp($0) })
             }
             return .committedWithTimestamps(text, words: words)
-        case let type where ["error", "auth", "quota", "limit"].contains(where: { type.contains($0) }):
+        case let type where errorTypes.contains(type):
             return .error(message.message ?? message.error ?? type)
         default:
             return .other

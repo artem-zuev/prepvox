@@ -63,10 +63,19 @@ struct ElevenLabsMessagesTests {
         #expect(decode(#"{"message_type":"quota_exceeded","message":"Out of credits"}"#) == .error("Out of credits"))
         #expect(decode(#"{"message_type":"rate_limited"}"#) == .error("rate_limited"))
         #expect(decode(#"{"message_type":"input_error","error":"Bad audio"}"#) == .error("Bad audio"))
+        #expect(decode(#"{"message_type":"unaccepted_terms","error":"Accept the terms"}"#) == .error("Accept the terms"))
+        #expect(decode(#"{"message_type":"invalid_request"}"#) == .error("invalid_request"))
+    }
+
+    @Test func nonFatalTypesAreOther() {
+        #expect(decode(#"{"message_type":"insufficient_audio_activity","error":"No audio"}"#) == .other)
+        #expect(decode(#"{"message_type":"session_time_limit_exceeded","error":"Too long"}"#) == .other)
+        #expect(decode(#"{"message_type":"commit_throttled","error":"Slow down"}"#) == .other)
     }
 
     @Test func unknownTypeIsOther() {
         #expect(decode(#"{"message_type":"something_new","text":"x"}"#) == .other)
+        #expect(decode(#"{"message_type":"some_new_error"}"#) == .other)
         #expect(decode("not json") == .other)
     }
 }
