@@ -104,6 +104,7 @@ struct LiveSessionView: View {
             if case .paused(let message) = controller.state {
                 Banner(text: String(localized: "Connection problem: \(message)"), retry: controller.retry)
             }
+            if let warning = model.fallbackWarning { Banner(text: warning) }
             if let warning = model.microphoneWarning { Banner(text: warning) }
             if let error = model.recognitionError { Banner(text: error) }
             if let error = model.saveError { Banner(text: error) }

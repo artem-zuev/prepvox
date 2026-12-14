@@ -18,8 +18,9 @@ final class AudioTestModel {
 
     private let microphone = Microphone()
     private let player = PCMPlayer()
-    private var recognizer: AppleSpeechRecognizer?
-    private var synthesizer: AppleSpeechSynthesizer?
+    private var recognizer: (any LiveRecognizer)?
+    private var synthesizer: (any SpeechOutput)?
+    private var synthesizerLanguage: String?
     private var outputDeviceUID: String?
     private var detector = VoiceActivityDetector(sensitivity: 0.5)
     private var startedAt: TimeInterval = 0
@@ -43,7 +44,11 @@ final class AudioTestModel {
 
     func start(language: String, sensitivity: Double, inputDeviceUID: String?) async {
         guard !isRunning else { return }
-        let recognizer = AppleSpeechRecognizer(locale: Locale(identifier: language))
+        let recognizer: any LiveRecognizer = if let key = Keychain.get(Keychain.elevenLabsAccount) {
+            ElevenLabsRecognizer(client: ElevenLabsClient(apiKey: key), language: language)
+        } else {
+            AppleSpeechRecognizer(locale: Locale(identifier: language))
+        }
         self.recognizer = recognizer
         isRunning = true
         errorMessage = nil
@@ -70,7 +75,7 @@ final class AudioTestModel {
                     self.handle(event)
                 }
                 guard let self, self.recognizer === recognizer, let failure = recognizer.failure else { return }
-                errorMessage = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
+                errorMessage = String(localized: "Speech recognition stopped: \(Self.message(for: failure))")
             }
             recognizer.setListening(true)
             startedAt = ProcessInfo.processInfo.systemUptime
@@ -111,17 +116,35 @@ final class AudioTestModel {
         await start(language: language, sensitivity: sensitivity, inputDeviceUID: inputDeviceUID)
     }
 
-    func speak(_ text: String, language: String, outputDeviceUID: String?) {
-        if let synthesizer, synthesizer.language == language, self.outputDeviceUID == outputDeviceUID {
+    func speak(_ text: String, language: String, voiceId: String?, outputDeviceUID: String?) {
+        if let synthesizer, synthesizerLanguage == language, self.outputDeviceUID == outputDeviceUID {
             synthesizer.enqueue(text)
             return
         }
         synthesizer?.stop()
         player.setOutputDevice(uid: outputDeviceUID)
         self.outputDeviceUID = outputDeviceUID
-        let synthesizer = AppleSpeechSynthesizer(language: language, player: player)
+        synthesizerLanguage = language
+        let synthesizer = makeSynthesizer(language: language, voiceId: voiceId)
         self.synthesizer = synthesizer
         synthesizer.enqueue(text)
+    }
+
+    private func makeSynthesizer(language: String, voiceId: String?) -> any SpeechOutput {
+        guard let key = Keychain.get(Keychain.elevenLabsAccount) else {
+            return AppleSpeechSynthesizer(language: language, player: player)
+        }
+        let synthesizer = ElevenLabsSynthesizer(client: ElevenLabsClient(apiKey: key), voiceId: voiceId ?? ElevenLabsClient.defaultVoiceId, player: player)
+        synthesizer.onFailure = { [weak self] in self?.errorMessage = Self.message(for: $0) }
+        return synthesizer
+    }
+
+    private static func message(for error: Error) -> String {
+        switch error as? ElevenLabsError {
+        case .http(let status, let body): String(localized: "ElevenLabs error (HTTP \(status)): \(body)")
+        case .socket(let message): String(localized: "ElevenLabs error: \(message)")
+        case nil: error.localizedDescription
+        }
     }
 
     private func handleLevel(_ rms: Float, at time: TimeInterval) {
@@ -216,7 +239,7 @@ struct AudioPane: View {
                 transcript
                 SettingsRow("Test voice", subtitle: "Plays through the selected output", systemImage: "speaker.wave.3") {
                     Button("Speak") {
-                        model.speak(phrase, language: appState.settings.interviewLanguage, outputDeviceUID: appState.settings.outputDeviceUID)
+                        model.speak(phrase, language: appState.settings.interviewLanguage, voiceId: appState.settings.elevenLabsVoiceId, outputDeviceUID: appState.settings.outputDeviceUID)
                     }
                     .fixedSize()
                     .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

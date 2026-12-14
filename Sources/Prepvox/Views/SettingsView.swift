@@ -278,19 +278,50 @@ private struct ClaudePane: View {
 }
 
 private struct ElevenLabsPane: View {
+    @Environment(AppState.self) private var appState
+    @State private var voices: [ElevenLabsVoice] = []
+    @State private var loadingVoices = false
+
     var body: some View {
+        @Bindable var appState = appState
         Form {
             Section {
                 KeyRow(title: "ElevenLabs API key", placeholder: "Your ElevenLabs key", account: Keychain.elevenLabsAccount) {
-                    await KeyValidator().checkElevenLabs($0)
+                    let result = await KeyValidator().checkElevenLabs($0)
+                    await loadVoices()
+                    return result
+                }
+                SettingsRow("Voice", systemImage: "person.wave.2") {
+                    if loadingVoices {
+                        Text("Loading voices…").foregroundStyle(.secondary)
+                    } else {
+                        Picker("Voice", selection: $appState.settings.elevenLabsVoiceId) {
+                            Text("George (default)").tag(String?.none)
+                            ForEach(voices.filter { $0.id != ElevenLabsClient.defaultVoiceId }) { Text($0.name).tag(String?.some($0.id)) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
                 }
             } header: {
                 Text("API key (optional)")
             } footer: {
-                Text("Without a key, Prepvox uses the voices and speech recognition built into macOS.")
+                Text("When a key is set, Prepvox uses ElevenLabs for the interviewer's voice and for recognizing your speech.")
             }
         }
         .formStyle(.grouped)
+        .task { await loadVoices() }
+    }
+
+    private func loadVoices() async {
+        guard let key = Keychain.get(Keychain.elevenLabsAccount) else {
+            voices = []
+            return
+        }
+        loadingVoices = true
+        voices = (try? await ElevenLabsClient(apiKey: key).voices()) ?? []
+        loadingVoices = false
     }
 }
 

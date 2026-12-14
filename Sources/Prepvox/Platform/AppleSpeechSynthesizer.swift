@@ -2,7 +2,6 @@ import AVFoundation
 import PrepvoxCore
 
 @MainActor final class AppleSpeechSynthesizer: SpeechOutput {
-    let language: String
     var onPhraseStarted: ((Int) -> Void)? {
         get { playback.onPhraseStarted }
         set { playback.onPhraseStarted = newValue }
@@ -11,7 +10,6 @@ import PrepvoxCore
     private let playback: PhrasePlayback
 
     init(language: String, player: PCMPlayer) {
-        self.language = language
         let synthesizer = AVSpeechSynthesizer()
         let voice = Self.bestVoice(for: language)
         playback = PhrasePlayback(player: player) { phrase, _, emit, done in

@@ -1,14 +1,40 @@
-import Foundation
+import AVFoundation
 import PrepvoxCore
 
+private final class BufferRoute: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recognizer: (any LiveRecognizer)?
+
+    func set(_ recognizer: any LiveRecognizer) {
+        lock.withLock { self.recognizer = recognizer }
+    }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        lock.withLock { recognizer }?.append(buffer)
+    }
+}
+
 @MainActor private final class SessionRecognizer: RecognizerControl {
-    let speech: AppleSpeechRecognizer
+    private(set) var speech: any LiveRecognizer
     private(set) var voiceActive = false
     private var detector: VoiceActivityDetector
+    private var listening = false
+    private let route = BufferRoute()
 
-    init(speech: AppleSpeechRecognizer, sensitivity: Double) {
+    init(speech: any LiveRecognizer, sensitivity: Double) {
         self.speech = speech
         detector = VoiceActivityDetector(sensitivity: sensitivity)
+        route.set(speech)
+    }
+
+    nonisolated func append(_ buffer: AVAudioPCMBuffer) {
+        route.append(buffer)
+    }
+
+    func replace(with recognizer: any LiveRecognizer) {
+        speech = recognizer
+        route.set(recognizer)
+        recognizer.setListening(listening)
     }
 
     func detectVoice(rms: Float, at time: TimeInterval) -> ListenerEvent? {
@@ -26,10 +52,62 @@ import PrepvoxCore
     }
 
     func setListening(_ listening: Bool) {
+        self.listening = listening
         speech.setListening(listening)
         guard listening else { return }
         detector.resetVoice()
         voiceActive = false
+    }
+}
+
+@MainActor private final class SwitchableSpeechOutput: SpeechOutput {
+    var onPhraseStarted: ((Int) -> Void)?
+    private var current: any SpeechOutput
+    private var offset = 0
+    private var nextIndex = 0
+    private var unstarted: [(phrase: String, index: Int)] = []
+
+    init(_ output: any SpeechOutput) {
+        current = output
+        attach()
+    }
+
+    func enqueue(_ phrase: String) {
+        guard !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        unstarted.append((phrase, nextIndex))
+        nextIndex += 1
+        current.enqueue(phrase)
+    }
+
+    func finish() async {
+        var output: any SpeechOutput
+        repeat {
+            output = current
+            await output.finish()
+        } while output !== current
+    }
+
+    func stop() {
+        unstarted.removeAll()
+        current.stop()
+    }
+
+    func replace(with output: any SpeechOutput) {
+        current.stop()
+        current = output
+        offset = unstarted.first?.index ?? nextIndex
+        attach()
+        unstarted.forEach { output.enqueue($0.phrase) }
+    }
+
+    private func attach() {
+        let offset = offset
+        current.onPhraseStarted = { [weak self] in self?.started(offset + $0) }
+    }
+
+    private func started(_ index: Int) {
+        unstarted.removeAll { $0.index <= index }
+        onPhraseStarted?(index)
     }
 }
 
@@ -61,6 +139,7 @@ final class SessionModel {
     private(set) var silenceToCommit: TimeInterval = 0
     private(set) var microphoneWarning: String?
     private(set) var recognitionError: String?
+    private(set) var fallbackWarning: String?
     private(set) var saveError: String?
     private(set) var translations: [String: String] = [:]
     private(set) var translationAvailable = false
@@ -76,6 +155,8 @@ final class SessionModel {
     private let appState: AppState
     private let microphone = Microphone()
     private var listener: SessionRecognizer?
+    private var speechOutput: SwitchableSpeechOutput?
+    private var player: PCMPlayer?
     private var startUptime: TimeInterval = 0
     private var savedTurns: [Turn] = []
     private var tickTask: Task<Void, Never>?
@@ -141,7 +222,12 @@ final class SessionModel {
             return
         }
         guard isStillStarting else { return }
-        let speech = AppleSpeechRecognizer(locale: Locale(identifier: setup.interviewLanguage))
+        let elevenLabs = Keychain.get(Keychain.elevenLabsAccount).map { ElevenLabsClient(apiKey: $0) }
+        let speech: any LiveRecognizer = if let elevenLabs {
+            ElevenLabsRecognizer(client: elevenLabs, language: setup.interviewLanguage)
+        } else {
+            AppleSpeechRecognizer(locale: Locale(identifier: setup.interviewLanguage))
+        }
         let events: AsyncStream<ListenerEvent>
         do {
             try await speech.prepare()
@@ -159,10 +245,11 @@ final class SessionModel {
             let message = error?.localizedDescription
             Task { @MainActor in self?.microphoneChanged(message) }
         }
+        let listener = SessionRecognizer(speech: speech, sensitivity: settings.vadSensitivity)
         do {
             try microphone.start(
                 deviceUID: settings.inputDeviceUID,
-                onBuffer: { speech.append($0) },
+                onBuffer: { listener.append($0) },
                 onLevel: { [weak self] rms in
                     let time = ProcessInfo.processInfo.systemUptime
                     Task { @MainActor in self?.handleLevel(rms, at: time) }
@@ -177,9 +264,16 @@ final class SessionModel {
         }
 
         let startUptime = ProcessInfo.processInfo.systemUptime
-        let listener = SessionRecognizer(speech: speech, sensitivity: settings.vadSensitivity)
         let player = PCMPlayer()
         player.setOutputDevice(uid: settings.outputDeviceUID)
+        let speechOutput: SwitchableSpeechOutput
+        if let elevenLabs {
+            let synthesizer = ElevenLabsSynthesizer(client: elevenLabs, voiceId: settings.elevenLabsVoiceId ?? ElevenLabsClient.defaultVoiceId, player: player)
+            synthesizer.onFailure = { [weak self] _ in self?.fallBackToApple() }
+            speechOutput = SwitchableSpeechOutput(synthesizer)
+        } else {
+            speechOutput = SwitchableSpeechOutput(AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player))
+        }
         let controller = TurnController(
             history: ConversationHistory(openingLine: plan.openingLine),
             openingLine: plan.openingLine,
@@ -189,7 +283,7 @@ final class SessionModel {
                 model: settings.interviewModel,
                 system: Prompts.interviewSystem(basePrompt: settings.interviewerPrompt, setup: setup, plan: plan)
             ),
-            speech: AppleSpeechSynthesizer(language: setup.interviewLanguage, player: player),
+            speech: speechOutput,
             recognizer: listener,
             silenceToPrefetch: settings.silenceToPrefetch,
             silenceToCommit: settings.silenceToCommit,
@@ -197,16 +291,12 @@ final class SessionModel {
         )
 
         self.listener = listener
+        self.speechOutput = speechOutput
+        self.player = player
         self.controller = controller
         self.startUptime = startUptime
         silenceToCommit = settings.silenceToCommit
-        eventsTask = Task { [weak self] in
-            for await event in events {
-                self?.controller?.handle(event)
-            }
-            guard let self, self.stage == .running, let failure = speech.failure else { return }
-            recognitionError = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
-        }
+        listen(to: events, from: speech)
         interview?.status = .inProgress
         stage = .running
         controller.start()
@@ -233,6 +323,46 @@ final class SessionModel {
 
     private var isStillStarting: Bool {
         !closed && appState.activeSessionID == interviewId
+    }
+
+    private func listen(to events: AsyncStream<ListenerEvent>, from recognizer: any LiveRecognizer) {
+        eventsTask = Task { [weak self] in
+            for await event in events {
+                self?.controller?.handle(event)
+            }
+            guard let self, self.stage == .running, let failure = recognizer.failure else { return }
+            if recognizer is ElevenLabsRecognizer {
+                fallBackToApple()
+            } else {
+                recognitionError = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
+            }
+        }
+    }
+
+    private func fallBackToApple() {
+        guard stage == .running, fallbackWarning == nil, let listener, let speechOutput, let player,
+              let language = interview?.setup.interviewLanguage else { return }
+        fallbackWarning = String(localized: "ElevenLabs is unavailable — switched to the Mac's voice and speech recognition")
+        speechOutput.replace(with: AppleSpeechSynthesizer(language: language, player: player))
+        let failed = listener.speech
+        let apple = AppleSpeechRecognizer(locale: Locale(identifier: language))
+        Task { [weak self] in
+            do {
+                try await apple.prepare()
+                let events = try await apple.start()
+                guard let self, self.stage == .running else {
+                    await apple.stop()
+                    return
+                }
+                listener.replace(with: apple)
+                listen(to: events, from: apple)
+            } catch {
+                if let self, self.stage == .running {
+                    recognitionError = String(localized: "Speech recognition stopped: \(error.localizedDescription)")
+                }
+            }
+            await failed.stop()
+        }
     }
 
     private func abandonStart(_ message: String) {

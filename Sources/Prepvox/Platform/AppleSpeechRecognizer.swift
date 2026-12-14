@@ -10,7 +10,15 @@ struct SpeechRecognitionError: LocalizedError {
     }
 }
 
-@MainActor final class AppleSpeechRecognizer: RecognizerControl {
+@MainActor protocol LiveRecognizer: RecognizerControl, Sendable {
+    var failure: (any Error)? { get }
+    func prepare() async throws
+    func start() async throws -> AsyncStream<ListenerEvent>
+    nonisolated func append(_ buffer: AVAudioPCMBuffer)
+    func stop() async
+}
+
+@MainActor final class AppleSpeechRecognizer: LiveRecognizer {
     private(set) var failure: (any Error)?
     private let locale: Locale
     private let feed = AnalyzerFeed()
@@ -172,13 +180,18 @@ private final class AnalyzerFeed: @unchecked Sendable {
         if converter?.inputFormat != buffer.format {
             converter = AVAudioConverter(from: buffer.format, to: format)
         }
-        guard let converter else { return nil }
-        let ratio = format.sampleRate / buffer.format.sampleRate
+        return converter?.convert(buffer)
+    }
+}
+
+extension AVAudioConverter {
+    func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        let ratio = outputFormat.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up))
-        guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+        guard let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else { return nil }
         nonisolated(unsafe) var pendingInput: AVAudioPCMBuffer? = buffer
         var error: NSError?
-        let status = converter.convert(to: output, error: &error) { _, inputStatus in
+        let status = convert(to: output, error: &error) { _, inputStatus in
             guard let input = pendingInput else {
                 inputStatus.pointee = .noDataNow
                 return nil
