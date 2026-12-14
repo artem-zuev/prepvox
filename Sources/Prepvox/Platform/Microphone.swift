@@ -5,6 +5,10 @@ struct MicrophoneUnavailableError: LocalizedError {
     var errorDescription: String? { String(localized: "No microphone input is available") }
 }
 
+struct RecordingFormatChangedError: LocalizedError {
+    var errorDescription: String? { String(localized: "Recording stopped: the microphone format changed") }
+}
+
 final class Microphone: @unchecked Sendable {
     typealias BufferHandler = @Sendable (AVAudioPCMBuffer) -> Void
     typealias LevelHandler = @Sendable (Float) -> Void
@@ -69,7 +73,7 @@ final class Microphone: @unchecked Sendable {
         let file = try AVAudioFile(
             forWriting: url,
             settings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVFormatIDKey: format.sampleRate > 48_000 ? kAudioFormatAppleLossless : kAudioFormatMPEG4AAC,
                 AVSampleRateKey: format.sampleRate,
                 AVNumberOfChannelsKey: format.channelCount,
             ],
@@ -121,9 +125,15 @@ final class Microphone: @unchecked Sendable {
         installTap(format: format)
         do {
             try engine.start()
-            onConfigurationChange?(nil)
+            onConfigurationChange?(recordingAccepts(format) ? nil : RecordingFormatChangedError())
         } catch {
             onConfigurationChange?(error)
+        }
+    }
+
+    private func recordingAccepts(_ format: AVAudioFormat) -> Bool {
+        recordingLock.withLock {
+            recordingFile.map { $0.processingFormat.sampleRate == format.sampleRate && $0.processingFormat.channelCount == format.channelCount } ?? true
         }
     }
 
