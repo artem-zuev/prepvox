@@ -104,3 +104,13 @@ import Testing
     #expect(AppLanguage.system.localeIdentifier == nil)
     #expect(AppLanguage.english.localeIdentifier == "en")
 }
+
+@Test func settingsKeepVoicePersonaAndSkipUnknownOnes() throws {
+    var settings = AppSettings()
+    settings.elevenLabsVoicePersona = VoicePersona(gender: .female, age: .old)
+    let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+    #expect(decoded.elevenLabsVoicePersona == VoicePersona(gender: .female, age: .old))
+    let unknown = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"elevenLabsVoicePersona":{"gender":"robot","age":"young"},"durationMinutes":45}"#.utf8))
+    #expect(unknown.elevenLabsVoicePersona == nil)
+    #expect(unknown.durationMinutes == 45)
+}

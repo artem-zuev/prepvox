@@ -278,54 +278,204 @@ private struct ClaudePane: View {
 }
 
 private struct ElevenLabsPane: View {
+    private enum VoiceList {
+        case noKey, loading, loaded([ElevenLabsVoice]), failed(String)
+    }
+
     @Environment(AppState.self) private var appState
-    @State private var voices: [ElevenLabsVoice] = []
-    @State private var loadingVoices = false
+    @State private var voiceList = VoiceList.loading
+    @State private var voicesRequest = 0
+    @State private var preview = VoicePreviewPlayer()
+    @State private var voiceIdInput = ""
+    @State private var addingVoice = false
+    @State private var addVoiceError: String?
 
     var body: some View {
-        @Bindable var appState = appState
         Form {
             Section {
                 KeyRow(title: "ElevenLabs API key", placeholder: "Your ElevenLabs key", account: Keychain.elevenLabsAccount) {
                     await KeyValidator().checkElevenLabs($0)
                 } onSaved: {
-                    Task { await loadVoices() }
-                }
-                SettingsRow("Voice", systemImage: "person.wave.2") {
-                    if loadingVoices {
-                        Text("Loading voices…").foregroundStyle(.secondary)
-                    } else {
-                        let listed = voices.filter { $0.id != ElevenLabsClient.defaultVoiceId }
-                        Picker("Voice", selection: $appState.settings.elevenLabsVoiceId) {
-                            Text("Eldrin (default)").tag(String?.none)
-                            ForEach(listed) { Text($0.name).tag(String?.some($0.id)) }
-                            if let id = appState.settings.elevenLabsVoiceId, !listed.contains(where: { $0.id == id }) {
-                                Text("Unavailable voice").tag(String?.some(id))
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
-                    }
+                    preview.stop()
+                    voicesRequest += 1
                 }
             } header: {
                 Text("API key (optional)")
             } footer: {
                 Text("When a key is set, Prepvox uses ElevenLabs for the interviewer's voice and for recognizing your speech.")
             }
+            Section {
+                voices
+                if let errorMessage = preview.errorMessage {
+                    Text(errorMessage).foregroundStyle(.red)
+                }
+            } header: {
+                Text("Voice")
+            } footer: {
+                if appState.activeSessionID != nil {
+                    Text("Samples are off during an interview.")
+                }
+            }
         }
         .formStyle(.grouped)
-        .task { await loadVoices() }
+        .task(id: voicesRequest) { await loadVoices() }
+        .onChange(of: appState.settings.elevenLabsVoiceId) { preview.stop() }
+        .onChange(of: appState.settings.outputDeviceUID) { preview.stop() }
+        .onChange(of: appState.activeSessionID) {
+            if appState.activeSessionID != nil { preview.stop() }
+        }
+        .onDisappear { preview.stop() }
+    }
+
+    @ViewBuilder
+    private var voices: some View {
+        switch voiceList {
+        case .noKey:
+            Text("Add an API key to choose a voice.").foregroundStyle(.secondary)
+        case .loading:
+            Text("Loading voices…").foregroundStyle(.secondary)
+        case .failed(let message):
+            HStack {
+                Text(message).foregroundStyle(.red)
+                Spacer()
+                Button("Retry") { voicesRequest += 1 }
+            }
+        case .loaded(let voices):
+            voiceIdRow(voices)
+            voiceRow(Text("Eldrin (default)"), voice: voices.first { $0.id == ElevenLabsClient.defaultVoiceId }, selection: nil)
+            ForEach(voices.filter { $0.id != ElevenLabsClient.defaultVoiceId }) { voice in
+                voiceRow(Text(verbatim: voice.name), voice: voice, selection: voice.id)
+            }
+            if let id = appState.settings.elevenLabsVoiceId, !voices.contains(where: { $0.id == id }) {
+                voiceRow(Text("Unavailable voice"), voice: nil, selection: id)
+            }
+        }
+    }
+
+    private func voiceIdRow(_ voices: [ElevenLabsVoice]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                TextField("Voice ID", text: $voiceIdInput, prompt: Text("Paste a voice ID from the ElevenLabs Voice Library"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { Task { await addVoice(voices) } }
+                Button(addingVoice ? "Adding…" : "Add") { Task { await addVoice(voices) } }
+                    .disabled(addingVoice || voiceIdInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if let addVoiceError {
+                Text(addVoiceError).font(.callout).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func voiceRow(_ title: Text, voice: ElevenLabsVoice?, selection: String?) -> some View {
+        let sample = voice?.preview(for: appState.settings.interviewLanguage)
+        let isPlaying = voice != nil && preview.playingVoiceId == voice?.id
+        let isSelected = appState.settings.elevenLabsVoiceId == selection
+        return HStack(spacing: 10) {
+            TeacherPortrait(persona: voice?.persona, size: 28)
+            Button {
+                if isPlaying {
+                    preview.stop()
+                } else if let voice, let sample {
+                    preview.play(voiceId: voice.id, url: sample.url, outputDeviceUID: appState.settings.outputDeviceUID)
+                }
+            } label: {
+                Image(systemName: isPlaying ? "stop.fill" : "play.fill")
+                    .frame(width: 16)
+            }
+            .buttonStyle(.borderless)
+            .disabled(sample == nil || appState.activeSessionID != nil)
+            .help(isPlaying ? "Stop sample" : "Play sample")
+            Button {
+                select(selection, persona: voice?.persona)
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                        if let traits = voice?.traits, !traits.isEmpty {
+                            Text(verbatim: traits)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if let language = sample?.language {
+                        Text(LanguageOptions.name(language))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .opacity(isSelected ? 1 : 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
     }
 
     private func loadVoices() async {
         guard let key = Keychain.get(Keychain.elevenLabsAccount) else {
-            voices = []
+            voiceList = .noKey
             return
         }
-        loadingVoices = true
-        voices = (try? await ElevenLabsClient(apiKey: key).voices()) ?? []
-        loadingVoices = false
+        voiceList = .loading
+        do {
+            let voices = try await ElevenLabsClient(apiKey: key).voices()
+            guard !Task.isCancelled else { return }
+            voiceList = .loaded(voices)
+            let selectedId = appState.settings.elevenLabsVoiceId ?? ElevenLabsClient.defaultVoiceId
+            if let selected = voices.first(where: { $0.id == selectedId }), selected.persona != appState.settings.elevenLabsVoicePersona {
+                appState.settings.elevenLabsVoicePersona = selected.persona
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            voiceList = .failed(Self.message(for: error))
+        }
+    }
+
+    private func select(_ id: String?, persona: VoicePersona?) {
+        appState.settings.elevenLabsVoiceId = id == ElevenLabsClient.defaultVoiceId ? nil : id
+        appState.settings.elevenLabsVoicePersona = persona
+    }
+
+    private func addVoice(_ voices: [ElevenLabsVoice]) async {
+        let id = voiceIdInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !addingVoice, let key = Keychain.get(Keychain.elevenLabsAccount) else { return }
+        addVoiceError = nil
+        if let voice = voices.first(where: { $0.id == id }) {
+            select(voice.id, persona: voice.persona)
+            voiceIdInput = ""
+            return
+        }
+        addingVoice = true
+        defer { addingVoice = false }
+        do {
+            let client = ElevenLabsClient(apiKey: key)
+            guard let addedId = try await client.addLibraryVoice(id: id) else {
+                addVoiceError = String(localized: "No voice with this ID in your account or the ElevenLabs Voice Library.")
+                return
+            }
+            let updated = try await client.voices()
+            voiceList = .loaded(updated)
+            select(addedId, persona: updated.first { $0.id == addedId }?.persona)
+            voiceIdInput = ""
+        } catch {
+            addVoiceError = Self.message(for: error)
+        }
+    }
+
+    private static func message(for error: Error) -> String {
+        if let detail = (error as? ElevenLabsError)?.detail {
+            return String(localized: "ElevenLabs: \(detail)")
+        }
+        return switch error {
+        case ElevenLabsError.http(401, _): String(localized: "ElevenLabs rejected the key. Check it and save it again.")
+        case ElevenLabsError.http(let status, _): String(localized: "ElevenLabs error (HTTP \(status)).")
+        default: error.localizedDescription
+        }
     }
 }
 

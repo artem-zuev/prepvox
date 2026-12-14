@@ -93,6 +93,7 @@ final class SessionModel {
     private(set) var saveError: String?
     private(set) var translations: [String: String] = [:]
     private(set) var translationAvailable = false
+    private(set) var teacherPersona: VoicePersona?
     var transcriptMode: TranscriptMode {
         didSet { appState.settings.transcriptMode = transcriptMode }
     }
@@ -173,6 +174,7 @@ final class SessionModel {
         }
         guard isStillStarting else { return }
         let elevenLabs = Keychain.get(Keychain.elevenLabsAccount).map { ElevenLabsClient(apiKey: $0) }
+        teacherPersona = elevenLabs == nil ? nil : settings.elevenLabsVoicePersona
         let speech: any LiveRecognizer = if let elevenLabs {
             ElevenLabsRecognizer(client: elevenLabs, language: setup.interviewLanguage)
         } else {

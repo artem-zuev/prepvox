@@ -27,6 +27,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var transcriptMode = TranscriptMode.both
     public var interviewerPrompt = Prompts.defaultInterviewer
     public var elevenLabsVoiceId: String?
+    public var elevenLabsVoicePersona: VoicePersona?
     public var appLanguage = AppLanguage.system
     public var inputDeviceUID: String?
     public var outputDeviceUID: String?
@@ -47,6 +48,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         transcriptMode = try container.decodeIfPresent(TranscriptMode.self, forKey: .transcriptMode) ?? defaults.transcriptMode
         interviewerPrompt = try container.decodeIfPresent(String.self, forKey: .interviewerPrompt) ?? defaults.interviewerPrompt
         elevenLabsVoiceId = try container.decodeIfPresent(String.self, forKey: .elevenLabsVoiceId)
+        elevenLabsVoicePersona = try? container.decodeIfPresent(VoicePersona.self, forKey: .elevenLabsVoicePersona)
         appLanguage = try container.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? defaults.appLanguage
         inputDeviceUID = try container.decodeIfPresent(String.self, forKey: .inputDeviceUID)
         outputDeviceUID = try container.decodeIfPresent(String.self, forKey: .outputDeviceUID)

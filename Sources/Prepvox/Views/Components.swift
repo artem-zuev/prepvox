@@ -2,6 +2,31 @@ import SwiftUI
 @preconcurrency import Translation
 import PrepvoxCore
 
+struct TeacherPortrait: View {
+    let persona: VoicePersona?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let persona, let image = NSImage(named: "teacher-\(persona.gender.rawValue)-\(persona.age.rawValue)") {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: size * 0.43, weight: .medium))
+                            .foregroundStyle(.white)
+                    }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(.circle)
+        .accessibilityHidden(true)
+    }
+}
+
 struct IconTile: View {
     let systemImage: String
     let tint: Color

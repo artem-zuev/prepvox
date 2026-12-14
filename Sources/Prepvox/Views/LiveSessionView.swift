@@ -37,7 +37,7 @@ struct LiveSessionView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 12) {
-                InterviewerAvatar(speaking: controller.displayState == .speaking)
+                InterviewerAvatar(speaking: controller.displayState == .speaking, persona: model.teacherPersona)
                 Text("Interviewer").font(.title3.weight(.semibold))
                 if let status {
                     HStack(spacing: 6) {
@@ -166,6 +166,7 @@ private struct YouTile: View {
 
 private struct InterviewerAvatar: View {
     let speaking: Bool
+    let persona: VoicePersona?
 
     var body: some View {
         TimelineView(.animation(paused: !speaking)) { context in
@@ -175,14 +176,7 @@ private struct InterviewerAvatar: View {
                     .stroke(Color.blue.opacity(speaking ? 0.3 + 0.5 * wave : 0.15), lineWidth: 3)
                     .frame(width: 108, height: 108)
                     .scaleEffect(1 + 0.08 * wave)
-                Circle()
-                    .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 92, height: 92)
-                    .overlay {
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 40, weight: .medium))
-                            .foregroundStyle(.white)
-                    }
+                TeacherPortrait(persona: persona, size: 92)
             }
             .frame(width: 124, height: 124)
         }
