@@ -64,4 +64,66 @@ public enum Prompts {
         </plan>
         """
     }
+
+    public static let feedbackSystem = "You are an expert interview coach and language teacher. You give honest, specific, encouraging feedback that helps a candidate improve before a real job interview."
+
+    public static func feedbackInstruction(interview: Interview, metrics: FluencyMetrics) -> String {
+        let setup = interview.setup
+        let native = languageName(setup.nativeLanguage)
+        let language = languageName(setup.interviewLanguage)
+        let wordsPerMinute = metrics.wordsPerMinute.map { String(Int($0.rounded())) } ?? "unknown"
+        let fillers = metrics.fillerCount
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            .map { "\($0.key) ×\($0.value)" }
+            .joined(separator: ", ")
+        let unsureWords = metrics.lowConfidenceWords.joined(separator: ", ")
+        let planJSON = interview.plan.map { plan in
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return String(decoding: try! encoder.encode(plan), as: UTF8.self)
+        } ?? "No plan"
+        let transcript = interview.turns
+            .filter { $0.text.contains(where: { !$0.isWhitespace }) }
+            .map { turn in
+                let seconds = Int(turn.startedAt)
+                let time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
+                let speaker = turn.speaker == .interviewer ? "Interviewer" : "Candidate"
+                let marker = turn.speaker == .interviewer && turn.interrupted ? " (interrupted)" : ""
+                return "#\(turn.id) [\(time)] \(speaker): \(turn.text)\(marker)"
+            }
+            .joined(separator: "\n")
+        return """
+        Review this mock interview. The candidate is a native \(native) speaker practicing a job interview in \(language). The candidate's answers were transcribed by speech recognition, so some odd words may be recognition errors rather than the candidate's mistakes.
+
+        Write feedback that helps them improve before a real interview:
+        - summary: three to five sentences on the overall performance: content, structure of the answers, language, and fit for the vacancy. Write it in \(native).
+        - strengths: two to five specific things they did well, in \(native).
+        - items: concrete issues. Each item refers to one candidate turn by its number (turn_id) and quotes a short exact fragment of that turn. Categories: grammar; wording (unnatural or unclear phrasing); vocabulary (wrong or weak word choice, missing technical term); technical (incorrect or shallow technical content); fluency (fillers, long pauses, restarts — use the metrics below); possible_pronunciation (only for the low-confidence words listed below, and present it as a possibility, not a certainty). For each item: issue (what is wrong, in \(native)), better_version (how a strong candidate would say it, in \(language)), explanation (why it matters, in \(native)).
+        - focus_areas: three to five things to practice next, most important first, in \(native).
+
+        Do not invent problems: if an answer was good, do not force an issue. Prefer the ten to twenty most useful items.
+
+        Fluency metrics computed by the app:
+        - Words per minute: \(wordsPerMinute)
+        - Pauses longer than two seconds: \(metrics.longPauses)
+        - Filler words: \(fillers.isEmpty ? "none" : fillers)
+        - Words the speech recognizer was unsure about: \(unsureWords.isEmpty ? "none" : unsureWords)
+
+        <vacancy>
+        \(setup.vacancy)
+        </vacancy>
+
+        <resume>
+        \(setup.resume)
+        </resume>
+
+        <plan>
+        \(planJSON)
+        </plan>
+
+        <transcript>
+        \(transcript)
+        </transcript>
+        """
+    }
 }

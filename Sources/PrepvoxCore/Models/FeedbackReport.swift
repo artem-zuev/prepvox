@@ -46,3 +46,35 @@ public struct FeedbackReport: Codable, Equatable, Sendable {
         case focusAreas = "focus_areas"
     }
 }
+
+extension FeedbackReport {
+    public static let jsonSchema: JSONValue = [
+        "type": "object",
+        "properties": [
+            "summary": ["type": "string"],
+            "strengths": ["type": "array", "items": ["type": "string"]],
+            "items": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "properties": [
+                        "turn_id": ["type": "integer"],
+                        "quote": ["type": "string"],
+                        "category": [
+                            "type": "string",
+                            "enum": ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"],
+                        ],
+                        "issue": ["type": "string"],
+                        "better_version": ["type": "string"],
+                        "explanation": ["type": "string"],
+                    ],
+                    "required": ["turn_id", "quote", "category", "issue", "better_version", "explanation"],
+                    "additionalProperties": false,
+                ],
+            ],
+            "focus_areas": ["type": "array", "items": ["type": "string"]],
+        ],
+        "required": ["summary", "strengths", "items", "focus_areas"],
+        "additionalProperties": false,
+    ]
+}
