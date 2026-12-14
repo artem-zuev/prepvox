@@ -8,6 +8,7 @@ import PrepvoxCore
     private let feed = SocketFeed()
     private var socket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
+    private var continuation: AsyncStream<ListenerEvent>.Continuation?
     private var closing = false
 
     init(client: ElevenLabsClient, language: String) {
@@ -19,17 +20,68 @@ import PrepvoxCore
 
     func start() async throws -> AsyncStream<ListenerEvent> {
         await stop()
-        let socket = URLSession.shared.webSocketTask(with: client.realtimeURLRequest(languageCode: languageCode))
         let (output, continuation) = AsyncStream<ListenerEvent>.makeStream()
         failure = nil
         closing = false
+        self.continuation = continuation
+        connect(continuation)
+        return output
+    }
+
+    nonisolated func append(_ buffer: AVAudioPCMBuffer) {
+        guard feed.append(buffer) else { return }
+        Task { @MainActor [weak self] in self?.reconnect() }
+    }
+
+    func commitSegment() {
+        feed.commit()
+    }
+
+    func setListening(_ listening: Bool) {
+        feed.setListening(listening)
+        if listening { reconnect() }
+    }
+
+    func stop() async {
+        guard let socket, let receiveTask else { return }
+        let continuation = self.continuation
+        self.socket = nil
+        self.receiveTask = nil
+        self.continuation = nil
+        closing = true
+        let awaitingTranscript = feed.commit()
+        feed.close()
+        let closer = Task {
+            if awaitingTranscript { try? await Task.sleep(for: .seconds(2)) }
+            socket.cancel(with: .normalClosure, reason: nil)
+        }
+        await receiveTask.value
+        closer.cancel()
+        socket.cancel(with: .normalClosure, reason: nil)
+        continuation?.finish()
+    }
+
+    private func reconnect() {
+        guard let continuation, feed.isDisconnected else { return }
+        connect(continuation)
+    }
+
+    private func connect(_ continuation: AsyncStream<ListenerEvent>.Continuation) {
+        let socket = URLSession.shared.webSocketTask(with: client.realtimeURLRequest(languageCode: languageCode))
         self.socket = socket
-        feed.open(socket)
         socket.resume()
-        receiveTask = Task { [weak self] in
+        feed.open(socket)
+        receiveTask = receive(from: socket, into: continuation)
+    }
+
+    private func receive(from socket: URLSessionWebSocketTask, into continuation: AsyncStream<ListenerEvent>.Continuation) -> Task<Void, Never> {
+        Task { [weak self] in
+            var connected = false
             do {
                 receiving: while true {
-                    switch RealtimeSTTEvent.decode(Self.data(of: try await socket.receive())) {
+                    let event = RealtimeSTTEvent.decode(Self.data(of: try await socket.receive()))
+                    connected = true
+                    switch event {
                     case .partial(let text) where !text.isEmpty:
                         continuation.yield(.partial(text))
                     case .committedWithTimestamps(let text, let words):
@@ -42,39 +94,17 @@ import PrepvoxCore
                     }
                 }
             } catch {
-                if self?.closing == false { self?.failure = error }
+                if let self, !closing {
+                    if connected, !(error is ElevenLabsError) {
+                        socket.cancel(with: .goingAway, reason: nil)
+                        feed.disconnect()
+                        return
+                    }
+                    failure = error
+                }
             }
             continuation.finish()
         }
-        return output
-    }
-
-    nonisolated func append(_ buffer: AVAudioPCMBuffer) {
-        feed.append(buffer)
-    }
-
-    func commitSegment() {
-        feed.commit()
-    }
-
-    func setListening(_ listening: Bool) {
-        feed.setListening(listening)
-    }
-
-    func stop() async {
-        guard let socket, let receiveTask else { return }
-        self.socket = nil
-        self.receiveTask = nil
-        closing = true
-        let awaitingTranscript = feed.commit()
-        feed.close()
-        let closer = Task {
-            if awaitingTranscript { try? await Task.sleep(for: .seconds(2)) }
-            socket.cancel(with: .normalClosure, reason: nil)
-        }
-        await receiveTask.value
-        closer.cancel()
-        socket.cancel(with: .normalClosure, reason: nil)
     }
 
     private static func data(of message: URLSessionWebSocketTask.Message) -> Data {
@@ -87,7 +117,8 @@ import PrepvoxCore
 }
 
 private final class SocketFeed: @unchecked Sendable {
-    private static let chunkFrames = 1600
+    private static let chunkBytes = 1600 * 2
+    private static let backlogBytes = 16_000 * 2
     private let lock = NSLock()
     private let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true)!
     private var socket: URLSessionWebSocketTask?
@@ -95,13 +126,34 @@ private final class SocketFeed: @unchecked Sendable {
     private var pending = Data()
     private var uncommitted = false
     private var listening = false
+    private var disconnected = false
+    private var reconnectRequested = false
+    private var commitOnReconnect = false
+
+    var isDisconnected: Bool {
+        lock.withLock { disconnected }
+    }
 
     func open(_ socket: URLSessionWebSocketTask) {
         lock.withLock {
             self.socket = socket
-            converter = nil
-            pending = Data()
             uncommitted = false
+            disconnected = false
+            reconnectRequested = false
+            while pending.count >= Self.chunkBytes {
+                sendAudio(Data(pending.prefix(Self.chunkBytes)))
+                pending = Data(pending.dropFirst(Self.chunkBytes))
+            }
+            if commitOnReconnect { commitPending() }
+            commitOnReconnect = false
+        }
+    }
+
+    func disconnect() {
+        lock.withLock {
+            socket = nil
+            disconnected = true
+            reconnectRequested = false
         }
     }
 
@@ -111,6 +163,9 @@ private final class SocketFeed: @unchecked Sendable {
             converter = nil
             pending = Data()
             listening = false
+            disconnected = false
+            reconnectRequested = false
+            commitOnReconnect = false
         }
     }
 
@@ -118,28 +173,49 @@ private final class SocketFeed: @unchecked Sendable {
         lock.withLock { self.listening = listening }
     }
 
-    func append(_ buffer: AVAudioPCMBuffer) {
+    func append(_ buffer: AVAudioPCMBuffer) -> Bool {
         lock.withLock {
-            guard listening, socket != nil, let converted = convert(buffer), let samples = converted.int16ChannelData?[0] else { return }
+            guard listening, socket != nil || disconnected,
+                  let converted = convert(buffer), let samples = converted.int16ChannelData?[0] else { return false }
             pending.append(Data(bytes: samples, count: Int(converted.frameLength) * 2))
-            if pending.count >= Self.chunkFrames * 2 { sendPending() }
+            guard !disconnected else {
+                if pending.count > Self.backlogBytes { pending = Data(pending.suffix(Self.backlogBytes)) }
+                defer { reconnectRequested = true }
+                return !reconnectRequested
+            }
+            if pending.count >= Self.chunkBytes {
+                sendAudio(pending)
+                pending = Data()
+            }
+            return false
         }
     }
 
     @discardableResult
     func commit() -> Bool {
         lock.withLock {
-            if !pending.isEmpty { sendPending() }
-            guard uncommitted else { return false }
-            send(InputAudioChunk(audio: Data(), commit: true))
-            uncommitted = false
-            return true
+            guard !disconnected else {
+                commitOnReconnect = true
+                return false
+            }
+            return commitPending()
         }
     }
 
-    private func sendPending() {
-        send(InputAudioChunk(audio: pending))
-        pending = Data()
+    @discardableResult
+    private func commitPending() -> Bool {
+        if !pending.isEmpty {
+            sendAudio(pending)
+            pending = Data()
+        }
+        guard uncommitted else { return false }
+        send(InputAudioChunk(audio: Data(), commit: true))
+        uncommitted = false
+        return true
+    }
+
+    private func sendAudio(_ audio: Data) {
+        send(InputAudioChunk(audio: audio))
         uncommitted = true
     }
 
