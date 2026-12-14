@@ -154,12 +154,16 @@ private struct InterviewDetailView: View {
                     Text(message).foregroundStyle(.red)
                     Button("Try again") { appState.generateReport(for: interview.id) }
                 }
-            case nil:
+            case nil where interview.turns.contains { $0.speaker == .candidate && !$0.text.isEmpty }:
                 Button { appState.generateReport(for: interview.id) } label: {
                     Label("Get feedback", systemImage: "sparkles")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+            case nil:
+                Text("No answers were recorded, so there is nothing to review.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
         }
     }

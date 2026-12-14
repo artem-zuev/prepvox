@@ -6,7 +6,7 @@ enum ClaudeErrorMessage {
         switch error as? ClaudeError {
         case .http(401, _): String(localized: "Invalid Anthropic API key")
         case .http(let status, let body): apiErrorMessage(status: status, body: body)
-        case .refusal: String(localized: "Claude declined to prepare this interview")
+        case .refusal: String(localized: "Claude declined this request")
         case .decoding: String(localized: "Unexpected response from Claude")
         case .stream(let message): String(localized: "Claude stream error: \(message)")
         default: error.localizedDescription
