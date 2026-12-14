@@ -86,12 +86,14 @@ private struct InterviewRow: View {
 
 private struct InterviewDetailView: View {
     let interview: Interview
+    @Environment(AppState.self) private var appState
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 header
+                ReportView(interview: interview)
                 TextCard(title: "Vacancy", systemImage: "briefcase", text: interview.setup.vacancy)
                 TextCard(title: "Resume", systemImage: "person.text.rectangle", text: interview.setup.resume)
             }
@@ -127,12 +129,38 @@ private struct InterviewDetailView: View {
         case .inProgress:
             openButton("Open interview")
         case .interrupted:
-            Label("This interview was interrupted. Feedback on the recorded part will be available soon.", systemImage: "exclamationmark.triangle")
+            Label("This interview was interrupted. Feedback covers the recorded part.", systemImage: "exclamationmark.triangle")
                 .font(.callout)
                 .foregroundStyle(.orange)
+            reportAction
         case .finished:
             Label("Finished", systemImage: "checkmark.seal")
                 .foregroundStyle(.green)
+            reportAction
+        }
+    }
+
+    @ViewBuilder
+    private var reportAction: some View {
+        if interview.report == nil {
+            switch appState.reportStatus[interview.id] {
+            case .generating:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Analyzing your interview…").foregroundStyle(.secondary)
+                }
+            case .failed(let message):
+                HStack(spacing: 12) {
+                    Text(message).foregroundStyle(.red)
+                    Button("Try again") { appState.generateReport(for: interview.id) }
+                }
+            case nil:
+                Button { appState.generateReport(for: interview.id) } label: {
+                    Label("Get feedback", systemImage: "sparkles")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
         }
     }
 
