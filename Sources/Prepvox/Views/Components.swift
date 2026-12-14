@@ -1,4 +1,5 @@
 import SwiftUI
+@preconcurrency import Translation
 import PrepvoxCore
 
 struct IconTile: View {
@@ -143,5 +144,42 @@ struct Card<Content: View>: View {
                             .stroke(Color.primary.opacity(0.06))
                     }
             }
+    }
+}
+
+struct TranslationStatusRow: View {
+    let source: String
+    let target: String
+    @State private var status: LanguageAvailability.Status?
+    @State private var configuration: TranslationSession.Configuration?
+
+    var body: some View {
+        SettingsRow("Translation", subtitle: subtitle, systemImage: "translate") {
+            if status == .supported {
+                Button("Download") {
+                    configuration = TranslationSession.Configuration(
+                        source: Locale.Language(identifier: source),
+                        target: Locale.Language(identifier: target)
+                    )
+                }
+            }
+        }
+        .translationTask(configuration) { session in
+            try? await session.prepareTranslation()
+            status = await AppleTranslator.status(source: source, target: target)
+        }
+        .task(id: "\(source)>\(target)") {
+            configuration = nil
+            status = await AppleTranslator.status(source: source, target: target)
+        }
+    }
+
+    private var subtitle: LocalizedStringKey {
+        switch status {
+        case .installed: "Installed — works offline"
+        case .supported: "Needs a one-time download"
+        case .unsupported: "Not available for this language pair"
+        default: "Checking…"
+        }
     }
 }

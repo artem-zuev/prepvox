@@ -126,6 +126,7 @@ private struct LobbyView: View {
                         selectedDeviceName(settings.outputDeviceUID, in: devices.outputs)
                     }
                 }
+                TranslationStatusRow(source: setup.interviewLanguage, target: setup.nativeLanguage)
                 SettingsRow("Use headphones so the interviewer's voice doesn't reach your microphone.", systemImage: "headphones", tint: .orange)
                 if let error = model.lobbyError {
                     HStack {
