@@ -287,17 +287,21 @@ private struct ElevenLabsPane: View {
         Form {
             Section {
                 KeyRow(title: "ElevenLabs API key", placeholder: "Your ElevenLabs key", account: Keychain.elevenLabsAccount) {
-                    let result = await KeyValidator().checkElevenLabs($0)
-                    await loadVoices()
-                    return result
+                    await KeyValidator().checkElevenLabs($0)
+                } onSaved: {
+                    Task { await loadVoices() }
                 }
                 SettingsRow("Voice", systemImage: "person.wave.2") {
                     if loadingVoices {
                         Text("Loading voices…").foregroundStyle(.secondary)
                     } else {
+                        let listed = voices.filter { $0.id != ElevenLabsClient.defaultVoiceId }
                         Picker("Voice", selection: $appState.settings.elevenLabsVoiceId) {
                             Text("George (default)").tag(String?.none)
-                            ForEach(voices.filter { $0.id != ElevenLabsClient.defaultVoiceId }) { Text($0.name).tag(String?.some($0.id)) }
+                            ForEach(listed) { Text($0.name).tag(String?.some($0.id)) }
+                            if let id = appState.settings.elevenLabsVoiceId, !listed.contains(where: { $0.id == id }) {
+                                Text("Unavailable voice").tag(String?.some(id))
+                            }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)
@@ -330,6 +334,7 @@ private struct KeyRow: View {
     let placeholder: LocalizedStringKey
     let account: String
     let check: (String) async -> KeyCheck
+    var onSaved: () -> Void = {}
 
     @State private var value = ""
     @State private var status = ""
@@ -365,6 +370,7 @@ private struct KeyRow: View {
             show(String(localized: "Not saved to Keychain"), .red)
             return
         }
+        onSaved()
         if trimmed.isEmpty {
             show(String(localized: "Removed"), .secondary)
             return

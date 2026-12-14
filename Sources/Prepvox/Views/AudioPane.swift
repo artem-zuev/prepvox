@@ -20,8 +20,7 @@ final class AudioTestModel {
     private let player = PCMPlayer()
     private var recognizer: (any LiveRecognizer)?
     private var synthesizer: (any SpeechOutput)?
-    private var synthesizerLanguage: String?
-    private var outputDeviceUID: String?
+    private var speechSetup: SpeechSetup?
     private var detector = VoiceActivityDetector(sensitivity: 0.5)
     private var startedAt: TimeInterval = 0
     private var observation: AudioDevicesObservation?
@@ -116,25 +115,33 @@ final class AudioTestModel {
         await start(language: language, sensitivity: sensitivity, inputDeviceUID: inputDeviceUID)
     }
 
+    private struct SpeechSetup: Equatable {
+        let language: String
+        let voiceId: String?
+        let outputDeviceUID: String?
+        let elevenLabsKey: String?
+    }
+
     func speak(_ text: String, language: String, voiceId: String?, outputDeviceUID: String?) {
-        if let synthesizer, synthesizerLanguage == language, self.outputDeviceUID == outputDeviceUID {
+        let setup = SpeechSetup(language: language, voiceId: voiceId, outputDeviceUID: outputDeviceUID,
+                                elevenLabsKey: Keychain.get(Keychain.elevenLabsAccount))
+        if let synthesizer, speechSetup == setup {
             synthesizer.enqueue(text)
             return
         }
         synthesizer?.stop()
         player.setOutputDevice(uid: outputDeviceUID)
-        self.outputDeviceUID = outputDeviceUID
-        synthesizerLanguage = language
-        let synthesizer = makeSynthesizer(language: language, voiceId: voiceId)
+        speechSetup = setup
+        let synthesizer = makeSynthesizer(for: setup)
         self.synthesizer = synthesizer
         synthesizer.enqueue(text)
     }
 
-    private func makeSynthesizer(language: String, voiceId: String?) -> any SpeechOutput {
-        guard let key = Keychain.get(Keychain.elevenLabsAccount) else {
-            return AppleSpeechSynthesizer(language: language, player: player)
+    private func makeSynthesizer(for setup: SpeechSetup) -> any SpeechOutput {
+        guard let key = setup.elevenLabsKey else {
+            return AppleSpeechSynthesizer(language: setup.language, player: player)
         }
-        let synthesizer = ElevenLabsSynthesizer(client: ElevenLabsClient(apiKey: key), voiceId: voiceId ?? ElevenLabsClient.defaultVoiceId, player: player)
+        let synthesizer = ElevenLabsSynthesizer(client: ElevenLabsClient(apiKey: key), voiceId: setup.voiceId ?? ElevenLabsClient.defaultVoiceId, player: player)
         synthesizer.onFailure = { [weak self] in self?.errorMessage = Self.message(for: $0) }
         return synthesizer
     }
