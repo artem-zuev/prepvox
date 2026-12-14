@@ -24,7 +24,7 @@ struct LiveSessionView: View {
             }
             .padding(20)
             Divider()
-            TranscriptView(controller: controller)
+            TranscriptView(model: model, controller: controller)
                 .frame(width: 300)
         }
         .alert("End the interview?", isPresented: $confirmingEnd) {
@@ -223,20 +223,33 @@ private struct Banner: View {
 }
 
 private struct TranscriptView: View {
+    @Bindable var model: SessionModel
     let controller: TurnController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Transcript")
-                .font(.headline)
-                .padding(16)
+            HStack {
+                Text("Transcript").font(.headline)
+                Spacer()
+                if model.translationAvailable {
+                    Picker("Transcript languages", selection: $model.transcriptMode) {
+                        Text("Both").tag(TranscriptMode.both)
+                        Text(verbatim: model.interviewLanguageCode).tag(TranscriptMode.original)
+                        Text(verbatim: model.nativeLanguageCode).tag(TranscriptMode.translation)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+            .padding(16)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(controller.turns) { turn in
                         VStack(alignment: .leading, spacing: 4) {
                             caption(for: turn.speaker, at: turn.startedAt)
-                            Text(text(for: turn)).textSelection(.enabled)
+                            lines(for: turn)
                         }
                     }
                     if controller.displayState == .listening || controller.displayState == .thinking {
@@ -266,6 +279,30 @@ private struct TranscriptView: View {
             }
         }
         .font(.caption.weight(.medium))
+    }
+
+    @ViewBuilder
+    private func lines(for turn: Turn) -> some View {
+        let original = text(for: turn)
+        let translated = model.translations[original]
+        switch model.translationAvailable ? model.transcriptMode : .original {
+        case .both:
+            Text(original).textSelection(.enabled)
+            if !original.isEmpty {
+                Text(translated ?? "…")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        case .original:
+            Text(original).textSelection(.enabled)
+        case .translation:
+            if let translated {
+                Text(translated).textSelection(.enabled)
+            } else {
+                Text(original).italic().foregroundStyle(.secondary).textSelection(.enabled)
+            }
+        }
     }
 
     private func text(for turn: Turn) -> String {

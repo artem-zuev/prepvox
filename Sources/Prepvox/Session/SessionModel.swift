@@ -62,6 +62,14 @@ final class SessionModel {
     private(set) var microphoneWarning: String?
     private(set) var recognitionError: String?
     private(set) var saveError: String?
+    private(set) var translations: [String: String] = [:]
+    private(set) var translationAvailable = false
+    var transcriptMode: TranscriptMode {
+        didSet { appState.settings.transcriptMode = transcriptMode }
+    }
+
+    var interviewLanguageCode: String { languageCode(interview?.setup.interviewLanguage) }
+    var nativeLanguageCode: String { languageCode(interview?.setup.nativeLanguage) }
 
     private var stage: Phase = .preparing
     private let interviewId: UUID
@@ -73,10 +81,13 @@ final class SessionModel {
     private var tickTask: Task<Void, Never>?
     private var eventsTask: Task<Void, Never>?
     private var closed = false
+    private var translator: AppleTranslator?
+    private var translating: Set<String> = []
 
     init(interviewId: UUID, appState: AppState) {
         self.interviewId = interviewId
         self.appState = appState
+        transcriptMode = appState.settings.transcriptMode
     }
 
     func prepare() async {
@@ -117,6 +128,8 @@ final class SessionModel {
         lobbyError = nil
         microphoneDenied = false
         let settings = appState.settings
+        translator = await AppleTranslator(source: setup.interviewLanguage, target: setup.nativeLanguage)
+        translationAvailable = translator != nil
         guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
             abandonStart(String(localized: "Add your Anthropic API key in Settings"))
             return
@@ -232,8 +245,29 @@ final class SessionModel {
         controller.tick()
         let seconds = Int(ProcessInfo.processInfo.systemUptime - startUptime)
         if seconds != elapsedSeconds { elapsedSeconds = seconds }
+        requestTranslations(of: controller.turns.map(\.text) + [controller.currentPhrase])
         if controller.turns != savedTurns { save() }
         if controller.state == .finished { finish(as: .finished) }
+    }
+
+    private func requestTranslations(of texts: [String]) {
+        guard let translator else { return }
+        for text in texts where !text.isEmpty && translations[text] == nil && !translating.contains(text) {
+            translating.insert(text)
+            Task { [weak self] in
+                let translated = await translator.translate(text)
+                guard let self else { return }
+                translating.remove(text)
+                guard let translated else { return }
+                translations[text] = translated
+                save()
+            }
+        }
+    }
+
+    private func languageCode(_ identifier: String?) -> String {
+        guard let identifier else { return "" }
+        return Locale(identifier: identifier).language.languageCode?.identifier.uppercased() ?? identifier.uppercased()
     }
 
     private func handleLevel(_ rms: Float, at uptime: TimeInterval) {
@@ -282,6 +316,7 @@ final class SessionModel {
         guard var interview, let controller else { return }
         interview.turns = controller.turns.map { turn in
             var turn = turn
+            turn.translation = translations[turn.text]
             if turn.speaker == .candidate, turn.audioFile == nil { turn.audioFile = Storage.sessionAudioFile }
             return turn
         }
