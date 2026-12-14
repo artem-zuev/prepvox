@@ -8,5 +8,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Prepvox" "$APP/Contents/MacOS/Prepvox"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
+swift scripts/icon.swift build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - --entitlements Resources/Prepvox.entitlements "$APP"
 echo "$APP"
