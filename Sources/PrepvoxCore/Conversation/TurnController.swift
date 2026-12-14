@@ -256,6 +256,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     private func startPlayback() {
         phraseBase += phrases.count
         phrases = []
+        currentPhrase = ""
         spoken = 0
         splitter = PhraseSplitter()
     }

@@ -491,7 +491,7 @@ private final class FakeLLM: InterviewerLLM {
         await settle()
         #expect(Array(speech.enqueued.dropFirst(6)) == ["B one.", "B two."])
         speech.startPhrase(5)
-        #expect(controller.currentPhrase == "A one.")
+        #expect(controller.currentPhrase == "")
         #expect(controller.turns.count == 3)
         speech.startPhrase(6)
         #expect(controller.currentPhrase == "B one.")
@@ -501,6 +501,29 @@ private final class FakeLLM: InterviewerLLM {
         #expect(controller.currentPhrase == "B two.")
         controller.interrupt()
         #expect(controller.history.messages.last == Message(role: .assistant, content: "B one. B two. [interrupted by the candidate]"))
+    }
+
+    @Test func newReplyClearsSubtitle() async throws {
+        let (controller, first) = try await committedController()
+        first.yield("A one.")
+        first.finish()
+        await settle()
+        speech.startPhrase(3)
+        #expect(controller.currentPhrase == "A one.")
+        await finishSpeech()
+        #expect(controller.state == .listening)
+
+        say("Second answer", from: 20, to: 21, controller)
+        time = 21.5
+        controller.candidateFinished()
+        #expect(controller.currentPhrase == "")
+        let second = try #require(llm.calls.last)
+        second.yield("B one. ")
+        await settle()
+        #expect(controller.state == .speaking)
+        #expect(controller.currentPhrase == "")
+        speech.startPhrase(4)
+        #expect(controller.currentPhrase == "B one.")
     }
 
     @Test func interruptBeforeAudioWaitsForCandidate() async throws {
