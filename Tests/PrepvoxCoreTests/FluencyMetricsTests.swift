@@ -1,0 +1,50 @@
+import Testing
+@testable import PrepvoxCore
+
+private func turn(_ id: Int, _ speaker: Speaker = .candidate, text: String = "", words: [TimedWord]? = nil) -> Turn {
+    Turn(id: id, speaker: speaker, text: text, translation: nil, startedAt: 0, endedAt: 0, interrupted: false, audioFile: nil, words: words, timings: nil)
+}
+
+private func word(_ text: String, _ start: Double, _ end: Double, _ confidence: Double? = nil) -> TimedWord {
+    TimedWord(text: text, start: start, end: end, confidence: confidence)
+}
+
+@Suite struct FluencyMetricsTests {
+    @Test func wordsPerMinuteFromTimings() {
+        let first = turn(1, words: [word("a", 0, 1), word("b", 1, 2), word("c", 2, 10)])
+        let second = turn(3, words: [word("d", 20, 21), word("e", 21, 30)])
+        let metrics = FluencyMetrics.compute(turns: [first, second])
+        #expect(metrics.wordsPerMinute == 5.0 / 20.0 * 60)
+    }
+
+    @Test func wpmNilWithoutTimings() {
+        let metrics = FluencyMetrics.compute(turns: [turn(1, text: "hello there"), turn(2, words: [word("solo", 0, 1)])])
+        #expect(metrics.wordsPerMinute == nil)
+    }
+
+    @Test func countsLongPauses() {
+        let words = [word("a", 0, 1), word("b", 3.5, 4), word("c", 6, 7), word("d", 9.1, 10)]
+        let metrics = FluencyMetrics.compute(turns: [turn(1, words: words)])
+        #expect(metrics.longPauses == 2)
+    }
+
+    @Test func countsFillersAndPhrases() {
+        let metrics = FluencyMetrics.compute(turns: [turn(1, text: "Um, I mean, it was, like, you know, basically fine")])
+        #expect(metrics.fillerCount == ["um": 1, "i mean": 1, "like": 1, "you know": 1, "basically": 1])
+    }
+
+    @Test func lowConfidenceWordsUnique() {
+        let words = [word("Kafka,", 0, 1, 0.3), word("is", 1, 2, 0.9), word("kafka", 2, 3, 0.2), word("Redis", 3, 4, 0.49), word("ok", 4, 5, nil)]
+        let metrics = FluencyMetrics.compute(turns: [turn(1, words: words)])
+        #expect(metrics.lowConfidenceWords == ["kafka", "redis"])
+    }
+
+    @Test func ignoresInterviewerTurns() {
+        let interviewer = turn(0, .interviewer, text: "um like you know", words: [word("a", 0, 1, 0.1), word("b", 10, 11, 0.1)])
+        let metrics = FluencyMetrics.compute(turns: [interviewer])
+        #expect(metrics.wordsPerMinute == nil)
+        #expect(metrics.longPauses == 0)
+        #expect(metrics.fillerCount.isEmpty)
+        #expect(metrics.lowConfidenceWords.isEmpty)
+    }
+}
