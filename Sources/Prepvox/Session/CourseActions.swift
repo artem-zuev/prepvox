@@ -120,23 +120,3 @@ extension AppState {
         try update(interview: session.id) { $0.report = review.report }
     }
 }
-
-extension SessionMode {
-    func choose<T>(interview: T, placement: T, lesson: T) -> T {
-        switch self {
-        case .interview: interview
-        case .placement: placement
-        case .lesson: lesson
-        }
-    }
-
-    var interviewerTitle: String {
-        self == .interview ? String(localized: "Interviewer") : String(localized: "Teacher")
-    }
-}
-
-extension CEFRLevel {
-    var title: String {
-        self == .belowA2 ? String(localized: "Below A2") : rawValue
-    }
-}

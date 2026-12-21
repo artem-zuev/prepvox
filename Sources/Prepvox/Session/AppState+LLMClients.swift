@@ -1,24 +1,6 @@
 import Foundation
 import PrepvoxCore
 
-struct LLMSetupError: Error {
-    let message: String
-}
-
-enum LLMRole {
-    case background, live
-}
-
-extension LLMProvider {
-    var isCLI: Bool { self == .claudeCLI || self == .codexCLI }
-}
-
-extension AppSettings {
-    func model(for role: LLMRole) -> ModelChoice {
-        role == .background ? backgroundModel : liveModel
-    }
-}
-
 extension AppState {
     func llmClient(for role: LLMRole) throws -> any LLMClient {
         let choice = settings.model(for: role)
