@@ -6,24 +6,47 @@ Prepvox is a free, open-source macOS app. You paste a vacancy and your resume, a
 
 It is built for people preparing for an interview in a foreign language, for example a Russian speaker practicing an English interview. The live transcript can show every line in both languages.
 
+If you want to learn the language itself, Prepvox can also run a spoken language course with a teacher who remembers what you find difficult.
+
+![A live interview with the transcript in two languages](.github/images/live-session.png)
+
+| Your interviews | A feedback report |
+| --- | --- |
+| ![The list of interviews](.github/images/interviews.png) | ![The report after an interview](.github/images/report.png) |
+
+The people and companies in these screenshots are made up.
+
 ## Features
 
+### Interviews
+
 - An interview plan built from the vacancy and your resume, with a classic structure: introduction, experience, technical questions, behavioural questions, and your own questions.
-- A voice conversation like a video call. Your answer ends after a configurable pause, or when you press Space. You can interrupt the interviewer.
+- A voice conversation like a video call. Your answer ends after a configurable pause, or when you press Space. The **Interrupt** button stops the interviewer; speaking over them does not.
 - A live transcript in two languages, using on-device translation.
 - A timer that makes the interviewer wrap up on time.
 - A feedback report with fluency metrics and replay of your own answers.
-- Apple's on-device speech recognition and voices by default. If you add an ElevenLabs key, Prepvox uses ElevenLabs instead and falls back to the Mac's voice if ElevenLabs fails.
+
+### Language courses
+
+- An 8-minute spoken level check, from A2 to C1. A course needs a level of at least A2.
+- A course plan of 4 to 52 weeks with two lessons a week, 15 to 60 minutes each.
+- Spoken lessons in three parts: theory with cards in your native language, practice, and conversation.
+- A review after each lesson. It updates the list of your difficulties and adapts the next lessons to it.
+
+### Both
+
+- Seven languages and variants to practice: English (US and UK), German, French, Spanish, Italian and Brazilian Portuguese. Six native languages for translation, theory cards and feedback: Russian, Ukrainian, English, German, French and Spanish. The app's interface is in English.
+- Apple's on-device speech recognition and voices by default. If you add an ElevenLabs key, Prepvox uses ElevenLabs for both. If ElevenLabs fails during a session, Prepvox switches to the Mac's voice or the Mac's recognition and tells you.
 - Microphone and output device selection, with a level meter for tuning sensitivity.
 - A choice of models: the Anthropic API, a local model in Ollama or LM Studio, any OpenAI-compatible server, or the Claude Code and Codex command-line tools you already use. Plans and reports can use one model and the live interview another.
 
 ## Requirements
 
-- macOS 26 or later on Apple silicon. Translation in the live transcript needs macOS 26.4 or later.
+- macOS 26 or later on Apple silicon. Translation in the live transcript needs a one-time download of the language pair, which Prepvox offers in Settings.
 - A model, one of:
   - an [Anthropic API key](https://console.anthropic.com). Usage is billed by Anthropic. A 30-minute interview with the default models usually costs well under one US dollar;
   - [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) with a downloaded model, free and fully on your Mac;
-  - a key for OpenAI, OpenRouter or another OpenAI-compatible server;
+  - an API key for OpenAI, OpenRouter or another OpenAI-compatible server;
   - an installed and signed-in [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex) CLI. See the notes under [Models](#models).
 - Optional: an [ElevenLabs API key](https://elevenlabs.io) for more natural voices and more accurate recognition of accented speech.
 - Headphones are recommended, so the interviewer's voice doesn't reach your microphone.
@@ -41,9 +64,9 @@ open build/Prepvox.app
 
 `scripts/bundle.sh` builds a release binary and puts it in `build/Prepvox.app` with an ad-hoc signature.
 
-### First launch
+There are no ready-made downloads yet. The app is not notarized, but a copy you built yourself opens without a warning.
 
-The app is not notarized yet, so macOS may refuse to open a downloaded copy. Open **System Settings → Privacy & Security** and click **Open Anyway** next to the Prepvox message. A copy you built yourself opens without this step.
+The ad-hoc signature changes with every build, so after a rebuild macOS may ask again for access to the microphone and to the API keys in the Keychain.
 
 ## Getting started
 
@@ -57,43 +80,60 @@ The app is not notarized yet, so macOS may refuse to open a downloaded copy. Ope
 
 Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview plans and writes reports, so a larger model helps. **Live interview** talks with you, so speed matters more. Each role has its own provider, model and effort.
 
-### Ollama
+**Effort** is Low, Medium or High. Higher effort means a longer think before the answer, so keep it low for the live interview. Prepvox passes the level to the Anthropic API, Claude CLI, Codex CLI and OpenAI-compatible servers. OpenAI's GPT-3.5 and GPT-4 families don't have this setting, so for them Prepvox leaves it out. Ollama is described below.
+
+| Provider | Status |
+| --- | --- |
+| Anthropic API | Supported |
+| Claude CLI | Experimental, see the note on terms below |
+| Ollama | Experimental — not yet verified end to end |
+| LM Studio and OpenAI-compatible servers | Experimental — not yet verified end to end |
+| Codex CLI | Experimental — not yet verified end to end |
+
+Reports of what works and what doesn't are welcome in the issues.
+
+### Ollama (experimental)
 
 1. Install [Ollama](https://ollama.com) and pull a model in Terminal, for example `ollama pull qwen3`.
 2. In Settings → Models, choose **Ollama** for a role, pick the model from the list and press **Check**.
 
-Prepvox asks Ollama for a 32,768-token context by default. Ollama's own default is much smaller and silently drops the start of a long conversation, so Prepvox turns that off: if a transcript does not fit, you get an error instead of feedback on half an interview. Raise **Context size** if you see it. Effort Low turns thinking off, High turns it on and needs a model that can think.
+Prepvox asks Ollama for a 32,768-token context by default. Ollama's own default is much smaller and silently drops the start of a long conversation, so Prepvox turns that off: if a transcript does not fit, you get an error instead of feedback on half an interview. Raise **Context size** if you see it. Effort Low turns thinking off, Medium leaves the model's default, and High turns thinking on and needs a model that can think.
 
-### LM Studio and OpenAI-compatible servers
+### LM Studio and OpenAI-compatible servers (experimental)
 
 1. In [LM Studio](https://lmstudio.ai), download a model, open the **Developer** tab and start the server.
 2. Choose **LM Studio / OpenAI-compatible server** for a role. The default address is `http://localhost:1234/v1`. Pick the model and press **Check**.
 
-The context size is set when LM Studio loads the model. For OpenAI, OpenRouter or another server, change the address and add the API key. The key is stored in the Keychain.
+The context size is set when LM Studio loads the model. For OpenAI, OpenRouter or another server, change the address and add the API key. The key is stored in the Keychain for that server only, and Prepvox sends it only over https or to your own Mac.
 
 ### Claude CLI (experimental)
 
-Prepvox can run the [Claude Code](https://code.claude.com) CLI you installed and signed in to. It starts the CLI without tools, settings, plugins, MCP servers or CLAUDE.md files, in an empty folder, and passes the whole conversation each time. The first words of each reply come about 1–4 seconds after a request, later than with the API.
+Prepvox can run the [Claude Code](https://code.claude.com) CLI you installed and signed in to. It starts the CLI without tools, settings, plugins, MCP servers or CLAUDE.md files, in a temporary folder of its own, and passes the whole conversation each time. The first words of each reply come about 1–4 seconds after a request, later than with the API.
 
 Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) don't allow third-party apps to use claude.ai subscription plans without Anthropic's approval. Prepvox does not have this approval. Using this option is your decision and at your own risk.
 
-### Codex CLI
+### Codex CLI (experimental)
 
-Prepvox can run the [Codex](https://developers.openai.com/codex) CLI you installed and signed in to with `codex login`. Codex returns each answer in one piece, so for the live interview pick a fast model. With GPT-5.6 Luna and Low effort a reply takes 3–6 seconds, and Prepvox starts it while you pause, so the interviewer usually answers 1–3 seconds after you finish. Larger models wait longer. Codex still reads its global `~/.codex/AGENTS.md`, so Prepvox sends its own instructions with a higher priority.
+Prepvox can run the [Codex](https://developers.openai.com/codex) CLI you installed and signed in to with `codex login`. Codex returns each answer in one piece, so for the live interview pick a fast model. With GPT-5.6 Luna and Low effort a reply takes 3–6 seconds, and Prepvox starts it while you pause, so the interviewer usually answers 1–3 seconds after you finish. Larger models wait longer.
+
+Prepvox replaces Codex's built-in instructions with its own. Codex still reads your global `~/.codex/AGENTS.md`, but Prepvox's instructions rank higher.
+
+Codex has no switch that turns all of its tools off. Prepvox runs it in a read-only sandbox, in a temporary folder of its own, and stops it and discards the answer as soon as it tries to use a tool. A read-only sandbox can still read your files, so prefer another provider for a vacancy text you don't trust.
 
 Prepvox looks for both CLIs in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin`, because an app opened from Finder does not see your shell's `PATH`. Set the path in Settings if yours is elsewhere.
 
 ## Privacy
 
-Interviews, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. API keys are stored in the macOS Keychain.
+Interviews, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
 
-- The vacancy, your resume and the transcript are sent to the model provider you chose to run the interview and write the report:
+- The vacancy, your resume, the transcript and, for a course, your student profile are sent to the model provider you chose:
   - Anthropic API: to Anthropic.
   - Ollama and LM Studio on your Mac: they stay on your Mac.
   - Another OpenAI-compatible server: to that server and whoever runs it.
   - Claude CLI and Codex CLI: to Anthropic or OpenAI through your own Claude Code or Codex account, under that account's terms.
-- If an ElevenLabs key is set, your voice is streamed to ElevenLabs for recognition, and the interviewer's lines are sent to ElevenLabs to be spoken.
-- Without ElevenLabs, recognition, voices and translation run on your Mac.
+- If an ElevenLabs key is set, your voice is streamed to ElevenLabs for recognition, and the interviewer's lines are sent to ElevenLabs to be spoken. The recording itself is not uploaded.
+- Settings make a few small requests of their own: **Check** sends a key to the service it belongs to, the model pickers ask your server or Ollama for its list of models, and with an ElevenLabs key the voice list and the voice samples come from ElevenLabs.
+- Without ElevenLabs, recognition and voices run on your Mac. Translation always does. macOS downloads the speech and translation languages from Apple the first time you need them.
 
 ## Development
 
@@ -113,6 +153,8 @@ The code has two targets:
 - `PrepvoxCore` holds the conversation logic, the model clients (Anthropic, OpenAI-compatible, Ollama, Claude CLI, Codex CLI), the ElevenLabs client, storage and metrics. It is covered by tests.
 - `Prepvox` holds the SwiftUI app and the Apple framework adapters: audio, speech, translation and the Keychain.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The avatars in `Resources/Avatars` were generated with AI for this project and are covered by the same license.
