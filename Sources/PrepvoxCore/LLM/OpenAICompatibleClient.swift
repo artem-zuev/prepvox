@@ -5,7 +5,7 @@ public struct OpenAICompatibleClient: LLMClient {
     private let apiKey: String?
     private let streamer: HTTPStreamer
 
-    public init(baseURL: URL, apiKey: String? = nil, session: URLSession = .shared,
+    public init(baseURL: URL, apiKey: String? = nil, session: URLSession = .uncached,
                 sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.baseURL = baseURL
         self.apiKey = apiKey
@@ -31,9 +31,18 @@ public struct OpenAICompatibleClient: LLMClient {
         return try JSONDecoder().decode(List.self, from: data).data.map(\.id).sorted()
     }
 
+    public static func keyAccount(for url: URL) -> String? {
+        guard let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
+        return "openai-compatible:\(host)" + (url.port.map { ":\($0)" } ?? "")
+    }
+
+    public static func acceptsKey(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" || ["localhost", "127.0.0.1", "::1"].contains(url.host()?.lowercased())
+    }
+
     private func authorized(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url)
-        if let apiKey, !apiKey.isEmpty { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+        if let apiKey, !apiKey.isEmpty, Self.acceptsKey(url) { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
         return request
     }
 

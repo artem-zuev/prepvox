@@ -130,6 +130,27 @@ extension NetworkTests {
             #expect(sent.value(forHTTPHeaderField: "Authorization") == "Bearer sk-or")
         }
 
+        @Test(arguments: [
+            ("https://api.example.com/v1", true), ("http://localhost:1234/v1", true), ("http://127.0.0.1:1234", true),
+            ("http://[::1]:1234", true), ("http://api.example.com/v1", false), ("http://192.168.1.5:1234", false),
+        ])
+        func keyIsSentOnlyOverHTTPSOrToThisMac(address: String, sent: Bool) async throws {
+            let session = StubURLProtocol.session { reply(200, #"{"data":[]}"#, url: $0.url!) }
+            _ = try await OpenAICompatibleClient(baseURL: URL(string: address)!, apiKey: "k", session: session).models()
+            let request = try #require(StubURLProtocol.requests.first)
+            #expect((request.value(forHTTPHeaderField: "Authorization") != nil) == sent)
+        }
+
+        @Test func keyAccountBelongsToOneServer() throws {
+            func account(_ address: String) -> String? { URL(string: address).flatMap(OpenAICompatibleClient.keyAccount(for:)) }
+            #expect(account("https://api.example.com/v1") == "openai-compatible:api.example.com")
+            #expect(account("https://API.example.com/other") == account("https://api.example.com/v1"))
+            #expect(account("http://localhost:1234/v1") == "openai-compatible:localhost:1234")
+            #expect(account("http://localhost:8080/v1") != account("http://localhost:1234/v1"))
+            #expect(account("https://api.example.co/v1") != account("https://api.example.com/v1"))
+            #expect(account("not an address") == nil)
+        }
+
         @Test func modelsHTTPErrorThrows() async {
             let client = client { reply(401, "nope", url: $0.url!) }
             await #expect(throws: LLMError.http(status: 401, body: "nope")) { _ = try await client.models() }

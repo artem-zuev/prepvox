@@ -4,7 +4,6 @@ import Security
 enum Keychain {
     static let anthropicAccount = "anthropic"
     static let elevenLabsAccount = "elevenlabs"
-    static let openAICompatibleAccount = "openai-compatible"
     private static let service = "io.github.artem-zuev.prepvox"
 
     private static func query(_ account: String) -> [String: Any] {

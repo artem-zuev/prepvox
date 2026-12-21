@@ -44,8 +44,8 @@ extension AppState {
     }
 
     func openAICompatibleClient() throws -> OpenAICompatibleClient {
-        OpenAICompatibleClient(baseURL: try serverURL(settings.providers.openAIBaseURL, provider: .openAICompatible),
-                               apiKey: Keychain.get(Keychain.openAICompatibleAccount))
+        let url = try serverURL(settings.providers.openAIBaseURL, provider: .openAICompatible)
+        return OpenAICompatibleClient(baseURL: url, apiKey: OpenAICompatibleClient.keyAccount(for: url).flatMap(Keychain.get))
     }
 
     func ollamaClient() throws -> OllamaClient {

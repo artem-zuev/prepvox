@@ -3,6 +3,8 @@ import PrepvoxCore
 
 struct ModelsPane: View {
     @Environment(AppState.self) private var appState
+    @State private var providers = ProviderSettings()
+    @State private var modelReloads = 0
 
     var body: some View {
         @Bindable var appState = appState
@@ -10,7 +12,7 @@ struct ModelsPane: View {
         let live = appState.settings.liveModel.provider
         Form {
             Section {
-                ModelRoleRows(role: .background, choice: $appState.settings.backgroundModel)
+                ModelRoleRows(role: .background, choice: $appState.settings.backgroundModel, reloads: modelReloads)
             } header: {
                 Text("Plans, feedback and lessons")
             } footer: {
@@ -18,7 +20,7 @@ struct ModelsPane: View {
             }
             providerSection(background)
             Section {
-                ModelRoleRows(role: .live, choice: $appState.settings.liveModel)
+                ModelRoleRows(role: .live, choice: $appState.settings.liveModel, reloads: modelReloads)
             } header: {
                 Text("Live interview")
             } footer: {
@@ -29,11 +31,23 @@ struct ModelsPane: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { providers = appState.settings.providers }
+        .onChange(of: providers.ollamaContextLength) { saveProviders() }
+        .onDisappear { saveProviders() }
+    }
+
+    private func saveProviders() {
+        if appState.settings.providers != providers { appState.settings.providers = providers }
+    }
+
+    private func check(_ connection: () async -> CheckResult) async -> CheckResult {
+        saveProviders()
+        modelReloads += 1
+        return await connection()
     }
 
     @ViewBuilder
     private func providerSection(_ provider: LLMProvider) -> some View {
-        @Bindable var appState = appState
         switch provider {
         case .anthropic:
             Section {
@@ -47,28 +61,31 @@ struct ModelsPane: View {
             }
         case .openAICompatible:
             Section {
-                AddressRow(title: "Server address", text: $appState.settings.providers.openAIBaseURL, placeholder: "http://localhost:1234/v1")
-                KeyRow(title: "API key (optional)", placeholder: "sk-…", account: Keychain.openAICompatibleAccount) { key in
-                    await checkOpenAIKey(key)
+                AddressRow(title: "Server address", text: $providers.openAIBaseURL, placeholder: "http://localhost:1234/v1", onCommit: saveProviders)
+                if let account = URL(string: providers.openAIBaseURL).flatMap(OpenAICompatibleClient.keyAccount(for:)) {
+                    KeyRow(title: "API key (optional)", placeholder: "sk-…", account: account) { key in
+                        saveProviders()
+                        return await checkOpenAIKey(key)
+                    }
                 }
-                CheckRow { await checkOpenAI() }
+                CheckRow { await check(checkOpenAI) }
             } header: {
                 Text("LM Studio and OpenAI-compatible servers")
             } footer: {
-                Text("For LM Studio, start the server in the Developer tab and load a model. The same settings work for OpenAI, OpenRouter and other compatible servers.")
+                Text("For LM Studio, start the server in the Developer tab and load a model. The same settings work for OpenAI, OpenRouter and other compatible servers. The key belongs to this address and is sent only over https or to this Mac.")
             }
         case .ollama:
             Section {
-                AddressRow(title: "Server address", text: $appState.settings.providers.ollamaBaseURL, placeholder: "http://localhost:11434")
+                AddressRow(title: "Server address", text: $providers.ollamaBaseURL, placeholder: "http://localhost:11434", onCommit: saveProviders)
                 SettingsRow("Context size", subtitle: "Longer interviews need more. Uses more memory.", systemImage: "text.alignleft") {
-                    Picker("Context size", selection: $appState.settings.providers.ollamaContextLength) {
+                    Picker("Context size", selection: $providers.ollamaContextLength) {
                         ForEach([2048, 4096, 8192, 16384, 32768, 65536, 131072], id: \.self) { Text("\($0) tokens").tag($0) }
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
                     .fixedSize()
                 }
-                CheckRow { await checkOllama() }
+                CheckRow { await check(checkOllama) }
             } header: {
                 Text("Ollama")
             } footer: {
@@ -76,8 +93,8 @@ struct ModelsPane: View {
             }
         case .claudeCLI:
             Section {
-                CLIPathRow(name: "claude", path: $appState.settings.providers.claudeCLIPath)
-                CheckRow { await checkCLI(.claudeCLI) }
+                CLIPathRow(name: "claude", path: $providers.claudeCLIPath, onCommit: saveProviders)
+                CheckRow { await check { await checkCLI(.claudeCLI) } }
             } header: {
                 Text("Claude CLI (experimental)")
             } footer: {
@@ -88,8 +105,8 @@ struct ModelsPane: View {
             }
         case .codexCLI:
             Section {
-                CLIPathRow(name: "codex", path: $appState.settings.providers.codexCLIPath)
-                CheckRow { await checkCLI(.codexCLI) }
+                CLIPathRow(name: "codex", path: $providers.codexCLIPath, onCommit: saveProviders)
+                CheckRow { await check { await checkCLI(.codexCLI) } }
             } header: {
                 Text("Codex CLI")
             } footer: {
@@ -109,6 +126,9 @@ struct ModelsPane: View {
 
     private func checkOpenAIKey(_ key: String) async -> KeyCheck {
         guard let url = URL(string: appState.settings.providers.openAIBaseURL) else { return .unreachable(String(localized: "Invalid address")) }
+        guard OpenAICompatibleClient.acceptsKey(url) else {
+            return .unreachable(String(localized: "The key is sent only over https or to this Mac"))
+        }
         do {
             _ = try await OpenAICompatibleClient(baseURL: url, apiKey: key).models()
             return .valid
@@ -162,6 +182,7 @@ struct ModelsPane: View {
 private struct ModelRoleRows: View {
     let role: LLMRole
     @Binding var choice: ModelChoice
+    let reloads: Int
     @Environment(AppState.self) private var appState
     @State private var models: [String] = []
 
@@ -205,7 +226,7 @@ private struct ModelRoleRows: View {
             .pickerStyle(.segmented)
             .fixedSize()
         }
-        .task(id: "\(choice.provider)|\(appState.settings.providers)") { models = await loadModels() }
+        .task(id: "\(choice.provider)|\(appState.settings.providers)|\(reloads)") { models = await loadModels() }
     }
 
     private func title(of provider: LLMProvider) -> String {
@@ -258,6 +279,7 @@ private struct AddressRow: View {
     let title: LocalizedStringKey
     @Binding var text: String
     let placeholder: String
+    let onCommit: () -> Void
 
     var body: some View {
         SettingsRow(title, systemImage: "network") {
@@ -265,6 +287,7 @@ private struct AddressRow: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 260)
+                .onEditingEnd(onCommit)
         }
     }
 }
@@ -272,6 +295,7 @@ private struct AddressRow: View {
 private struct CLIPathRow: View {
     let name: String
     @Binding var path: String
+    let onCommit: () -> Void
 
     var body: some View {
         SettingsRow("Path", subtitle: "Leave empty to find it automatically", systemImage: "terminal") {
@@ -279,7 +303,26 @@ private struct CLIPathRow: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 260)
+                .onEditingEnd(onCommit)
         }
+    }
+}
+
+private struct EditingEnd: ViewModifier {
+    let action: () -> Void
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($focused)
+            .onSubmit(action)
+            .onChange(of: focused) { if !focused { action() } }
+    }
+}
+
+private extension View {
+    func onEditingEnd(_ action: @escaping () -> Void) -> some View {
+        modifier(EditingEnd(action: action))
     }
 }
 

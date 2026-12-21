@@ -466,6 +466,7 @@ struct KeyRow: View {
             }
         }
         .onAppear { if value.isEmpty { value = Keychain.get(account) ?? "" } }
+        .onChange(of: account) { value = Keychain.get(account) ?? "" }
         .onChange(of: value) { status = "" }
     }
 
