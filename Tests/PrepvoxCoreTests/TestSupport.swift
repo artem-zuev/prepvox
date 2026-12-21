@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import PrepvoxCore
 
 func collect<Element>(_ stream: AsyncThrowingStream<Element, Error>) async -> ([Element], Error?) {
     var elements: [Element] = []
@@ -28,4 +29,12 @@ func anthropicStream(_ deltas: [String], stopReason: String = "end_turn") throws
         + deltas.map { try event(["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": $0]]) }.joined()
         + event(["type": "message_delta", "delta": ["stop_reason": stopReason]])
         + event(["type": "message_stop"])
+}
+
+func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+    try JSONDecoder().decode(T.self, from: Data(json.utf8))
+}
+
+func schemaText(_ schema: JSONValue) throws -> String {
+    String(decoding: try JSONEncoder().encode(schema), as: UTF8.self)
 }

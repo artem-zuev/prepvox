@@ -54,10 +54,6 @@ import Testing
         #expect(history.messages.count == 3)
         #expect(history.messages.last?.role == .user)
     }
-}
-
-@Suite struct LessonHistoryTests {
-    private let note = TimeNote(phase: .normal, text: "Elapsed 1:00 of 30:00.")
 
     @Test func lessonStartAndSilence() {
         var history = ConversationHistory(openingLine: "Hallo!", mode: .lesson)

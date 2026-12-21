@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import PrepvoxCore
 
-struct ElevenLabsMessagesTests {
+@Suite struct ElevenLabsMessagesTests {
     private func json(_ chunk: InputAudioChunk) throws -> [String: Any] {
         let data = try JSONEncoder().encode(chunk)
         return try jsonObject(data)

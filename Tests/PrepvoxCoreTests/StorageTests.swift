@@ -19,150 +19,152 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
     )
 }
 
-@Test func saveAndLoad() throws {
-    let storage = makeStorage()
-    let interview = makeInterview()
-    try storage.save(interview)
-    let loaded = try storage.load(id: interview.id)
-    #expect(loaded.id == interview.id)
-    #expect(loaded.setup == interview.setup)
-    #expect(loaded.status == interview.status)
-    #expect(loaded.turns == interview.turns)
-}
+@Suite struct StorageTests {
+    @Test func saveAndLoad() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        let loaded = try storage.load(id: interview.id)
+        #expect(loaded.id == interview.id)
+        #expect(loaded.setup == interview.setup)
+        #expect(loaded.status == interview.status)
+        #expect(loaded.turns == interview.turns)
+    }
 
-@Test func saveCreatesAnswersDirectory() throws {
-    let storage = makeStorage()
-    let interview = makeInterview()
-    try storage.save(interview)
-    let url = storage.sessionAudioURL(interviewId: interview.id)
-    #expect(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path))
-    #expect(url.path.hasSuffix("answers/session.m4a"))
-}
+    @Test func saveCreatesAnswersDirectory() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        let url = storage.sessionAudioURL(interviewId: interview.id)
+        #expect(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path))
+        #expect(url.path.hasSuffix("answers/session.m4a"))
+    }
 
-@Test func listSortedNewestFirst() throws {
-    let storage = makeStorage()
-    let older = makeInterview(createdAt: 1_700_000_000)
-    let newer = makeInterview(createdAt: 1_700_000_100)
-    try storage.save(older)
-    try storage.save(newer)
-    #expect(try storage.list().map(\.id) == [newer.id, older.id])
-}
+    @Test func listSortedNewestFirst() throws {
+        let storage = makeStorage()
+        let older = makeInterview(createdAt: 1_700_000_000)
+        let newer = makeInterview(createdAt: 1_700_000_100)
+        try storage.save(older)
+        try storage.save(newer)
+        #expect(try storage.list().map(\.id) == [newer.id, older.id])
+    }
 
-@Test func listEmptyWhenNothingSaved() throws {
-    #expect(try makeStorage().list().isEmpty)
-}
+    @Test func listEmptyWhenNothingSaved() throws {
+        #expect(try makeStorage().list().isEmpty)
+    }
 
-@Test func listSkipsCorruptEntries() throws {
-    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    let storage = Storage(baseURL: base)
-    let valid = makeInterview()
-    try storage.save(valid)
-    let brokenDir = base.appendingPathComponent("interviews/\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: brokenDir, withIntermediateDirectories: true)
-    try Data("not json".utf8).write(to: brokenDir.appendingPathComponent("interview.json"))
-    #expect(try storage.list().map(\.id) == [valid.id])
-}
+    @Test func listSkipsCorruptEntries() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let storage = Storage(baseURL: base)
+        let valid = makeInterview()
+        try storage.save(valid)
+        let brokenDir = base.appendingPathComponent("interviews/\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: brokenDir, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: brokenDir.appendingPathComponent("interview.json"))
+        #expect(try storage.list().map(\.id) == [valid.id])
+    }
 
-@Test func settingsDefaultWhenMissing() {
-    #expect(makeStorage().loadSettings() == AppSettings())
-}
+    @Test func settingsDefaultWhenMissing() {
+        #expect(makeStorage().loadSettings() == AppSettings())
+    }
 
-@Test func settingsRoundTrip() throws {
-    let storage = makeStorage()
-    var settings = AppSettings()
-    settings.silenceToCommit = 2.0
-    try storage.saveSettings(settings)
-    #expect(storage.loadSettings() == settings)
-}
+    @Test func settingsRoundTrip() throws {
+        let storage = makeStorage()
+        var settings = AppSettings()
+        settings.silenceToCommit = 2.0
+        try storage.saveSettings(settings)
+        #expect(storage.loadSettings() == settings)
+    }
 
-@Test func marksInProgressAsInterrupted() throws {
-    let storage = makeStorage()
-    let running = makeInterview(status: .inProgress)
-    let done = makeInterview(status: .finished)
-    try storage.save(running)
-    try storage.save(done)
-    #expect(try storage.markInProgressAsInterrupted() == [running.id])
-    #expect(try storage.load(id: running.id).status == .interrupted)
-    #expect(try storage.load(id: done.id).status == .finished)
-}
+    @Test func marksInProgressAsInterrupted() throws {
+        let storage = makeStorage()
+        let running = makeInterview(status: .inProgress)
+        let done = makeInterview(status: .finished)
+        try storage.save(running)
+        try storage.save(done)
+        #expect(try storage.markInProgressAsInterrupted() == [running.id])
+        #expect(try storage.load(id: running.id).status == .interrupted)
+        #expect(try storage.load(id: done.id).status == .finished)
+    }
 
-@Test func courseSaveLoadAndList() throws {
-    let storage = makeStorage()
-    var older = makeCourse(lessonsDone: 2)
-    older.title = "Anna — English"
-    var newer = makeCourse()
-    newer.createdAt = older.createdAt.addingTimeInterval(100)
-    try storage.save(older)
-    try storage.save(newer)
-    #expect(try storage.loadCourse(id: older.id) == older)
-    #expect(try storage.listCourses().map(\.id) == [newer.id, older.id])
-}
+    @Test func courseSaveLoadAndList() throws {
+        let storage = makeStorage()
+        var older = makeCourse(lessonsDone: 2)
+        older.title = "Anna — English"
+        var newer = makeCourse()
+        newer.createdAt = older.createdAt.addingTimeInterval(100)
+        try storage.save(older)
+        try storage.save(newer)
+        #expect(try storage.loadCourse(id: older.id) == older)
+        #expect(try storage.listCourses().map(\.id) == [newer.id, older.id])
+    }
 
-@Test func legacyInterviewJSONHasNoCourse() throws {
-    let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"title":"T","vacancy":"V","resume":"R","interviewLanguage":"en-US","nativeLanguage":"ru","durationMinutes":30},"status":"finished","turns":[]}"#
-    let interview = try JSONDecoder().decode(Interview.self, from: Data(json.utf8))
-    #expect(interview.course == nil)
-    #expect(interview.mode == .interview)
-}
+    @Test func legacyInterviewJSONHasNoCourse() throws {
+        let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"title":"T","vacancy":"V","resume":"R","interviewLanguage":"en-US","nativeLanguage":"ru","durationMinutes":30},"status":"finished","turns":[]}"#
+        let interview = try JSONDecoder().decode(Interview.self, from: Data(json.utf8))
+        #expect(interview.course == nil)
+        #expect(interview.mode == .interview)
+    }
 
-@Test func lessonSessionsAreNotInterviews() throws {
-    let storage = makeStorage()
-    let courseId = UUID()
-    var placement = makeInterview()
-    placement.course = CourseLink(courseId: courseId, lesson: 0)
-    var lesson = makeInterview()
-    lesson.course = CourseLink(courseId: courseId, lesson: 3)
-    let interview = makeInterview()
-    for session in [placement, lesson, interview] { try storage.save(session) }
-    let loaded = try storage.list()
-    #expect(Set(loaded.filter { $0.mode == .interview }.map(\.id)) == [interview.id])
-    #expect(try storage.load(id: placement.id).mode == .placement)
-    #expect(try storage.load(id: lesson.id).course == CourseLink(courseId: courseId, lesson: 3))
-    #expect(try storage.load(id: lesson.id).mode == .lesson)
-}
+    @Test func lessonSessionsAreNotInterviews() throws {
+        let storage = makeStorage()
+        let courseId = UUID()
+        var placement = makeInterview()
+        placement.course = CourseLink(courseId: courseId, lesson: 0)
+        var lesson = makeInterview()
+        lesson.course = CourseLink(courseId: courseId, lesson: 3)
+        let interview = makeInterview()
+        for session in [placement, lesson, interview] { try storage.save(session) }
+        let loaded = try storage.list()
+        #expect(Set(loaded.filter { $0.mode == .interview }.map(\.id)) == [interview.id])
+        #expect(try storage.load(id: placement.id).mode == .placement)
+        #expect(try storage.load(id: lesson.id).course == CourseLink(courseId: courseId, lesson: 3))
+        #expect(try storage.load(id: lesson.id).mode == .lesson)
+    }
 
-@Test func legacyCourseJSONHasNoTitle() throws {
-    let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"targetLanguage":"en-US","nativeLanguage":"ru","weeks":4,"lessonMinutes":30},"profile":{"difficulties":[],"mastered_topics":[],"interests":[]},"lessons":[]}"#
-    let course = try JSONDecoder().decode(Course.self, from: Data(json.utf8))
-    #expect(course.title == nil)
-    #expect(course.setup.targetLanguage == "en-US")
-}
+    @Test func legacyCourseJSONHasNoTitle() throws {
+        let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"targetLanguage":"en-US","nativeLanguage":"ru","weeks":4,"lessonMinutes":30},"profile":{"difficulties":[],"mastered_topics":[],"interests":[]},"lessons":[]}"#
+        let course = try JSONDecoder().decode(Course.self, from: Data(json.utf8))
+        #expect(course.title == nil)
+        #expect(course.setup.targetLanguage == "en-US")
+    }
 
-@Test func deleteInterviewRemovesItsAudio() throws {
-    let storage = makeStorage()
-    let deleted = makeInterview()
-    let kept = makeInterview()
-    try storage.save(deleted)
-    try storage.save(kept)
-    let audio = storage.sessionAudioURL(interviewId: deleted.id)
-    try Data("audio".utf8).write(to: audio)
-    try storage.delete(id: deleted.id)
-    try storage.delete(id: deleted.id)
-    #expect(try storage.list().map(\.id) == [kept.id])
-    #expect(!FileManager.default.fileExists(atPath: audio.path))
-}
+    @Test func deleteInterviewRemovesItsAudio() throws {
+        let storage = makeStorage()
+        let deleted = makeInterview()
+        let kept = makeInterview()
+        try storage.save(deleted)
+        try storage.save(kept)
+        let audio = storage.sessionAudioURL(interviewId: deleted.id)
+        try Data("audio".utf8).write(to: audio)
+        try storage.delete(id: deleted.id)
+        try storage.delete(id: deleted.id)
+        #expect(try storage.list().map(\.id) == [kept.id])
+        #expect(!FileManager.default.fileExists(atPath: audio.path))
+    }
 
-@Test func deleteCourseRemovesOnlyItsSessions() throws {
-    let storage = makeStorage()
-    let deleted = makeCourse()
-    let kept = makeCourse()
-    var placement = makeInterview()
-    placement.course = CourseLink(courseId: deleted.id, lesson: 0)
-    var lesson = makeInterview(status: .finished)
-    lesson.course = CourseLink(courseId: deleted.id, lesson: 1)
-    var unfinished = makeInterview()
-    unfinished.course = CourseLink(courseId: deleted.id, lesson: 2)
-    var keptLesson = makeInterview()
-    keptLesson.course = CourseLink(courseId: kept.id, lesson: 1)
-    let interview = makeInterview()
-    try storage.save(deleted)
-    try storage.save(kept)
-    for session in [placement, lesson, unfinished, keptLesson, interview] { try storage.save(session) }
-    let audio = storage.sessionAudioURL(interviewId: lesson.id)
-    try Data("audio".utf8).write(to: audio)
-    try storage.deleteCourse(id: deleted.id)
-    try storage.deleteCourse(id: deleted.id)
-    #expect(try storage.listCourses().map(\.id) == [kept.id])
-    #expect(Set(try storage.list().map(\.id)) == [keptLesson.id, interview.id])
-    #expect(!FileManager.default.fileExists(atPath: audio.path))
+    @Test func deleteCourseRemovesOnlyItsSessions() throws {
+        let storage = makeStorage()
+        let deleted = makeCourse()
+        let kept = makeCourse()
+        var placement = makeInterview()
+        placement.course = CourseLink(courseId: deleted.id, lesson: 0)
+        var lesson = makeInterview(status: .finished)
+        lesson.course = CourseLink(courseId: deleted.id, lesson: 1)
+        var unfinished = makeInterview()
+        unfinished.course = CourseLink(courseId: deleted.id, lesson: 2)
+        var keptLesson = makeInterview()
+        keptLesson.course = CourseLink(courseId: kept.id, lesson: 1)
+        let interview = makeInterview()
+        try storage.save(deleted)
+        try storage.save(kept)
+        for session in [placement, lesson, unfinished, keptLesson, interview] { try storage.save(session) }
+        let audio = storage.sessionAudioURL(interviewId: lesson.id)
+        try Data("audio".utf8).write(to: audio)
+        try storage.deleteCourse(id: deleted.id)
+        try storage.deleteCourse(id: deleted.id)
+        #expect(try storage.listCourses().map(\.id) == [kept.id])
+        #expect(Set(try storage.list().map(\.id)) == [keptLesson.id, interview.id])
+        #expect(!FileManager.default.fileExists(atPath: audio.path))
+    }
 }

@@ -45,9 +45,7 @@ private let threeBlocks = plan([("Intro", 5), ("Experience", 10), ("Technical", 
         let note = InterviewClock(plan: threeBlocks, durationMinutes: 90).note(elapsed: 75 * 60)
         #expect(note.text.contains("75:00 of 90:00"))
     }
-}
 
-@Suite struct LessonClockTests {
     @Test func lessonWrapUpAndTimeUp() {
         let clock = InterviewClock(plan: threeBlocks, durationMinutes: 30, mode: .lesson)
         let wrapUp = clock.note(elapsed: 27 * 60 + 1)
