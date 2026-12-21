@@ -1,4 +1,5 @@
 import AVFoundation
+import PrepvoxCore
 
 @Observable @MainActor
 final class VoicePreviewPlayer {
@@ -13,7 +14,7 @@ final class VoicePreviewPlayer {
         playingVoiceId = voiceId
         task = Task {
             do {
-                let (data, _) = try await URLSession.shared.data(from: url)
+                let (data, _) = try await URLSession.uncached.data(from: url)
                 try Task.checkCancellation()
                 let player = try AVAudioPlayer(data: data)
                 if let outputDeviceUID, AudioDevices.deviceID(uid: outputDeviceUID) != nil {

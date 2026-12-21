@@ -131,6 +131,7 @@ struct PrepvoxApp: App {
 
     init() {
         NSApplication.shared.setActivationPolicy(.regular)
+        Self.removeRequestCache()
         let storage: Storage
         do {
             storage = try Storage.applicationSupport()
@@ -139,6 +140,14 @@ struct PrepvoxApp: App {
         }
         _ = try? storage.markInProgressAsInterrupted()
         _appState = State(initialValue: AppState(storage: storage))
+    }
+
+    private static func removeRequestCache() {
+        guard let bundleId = Bundle.main.bundleIdentifier else { return }
+        let directory = URL.cachesDirectory.appending(path: bundleId)
+        for name in ["Cache.db", "Cache.db-shm", "Cache.db-wal", "fsCachedData"] {
+            try? FileManager.default.removeItem(at: directory.appending(path: name))
+        }
     }
 
     var body: some Scene {

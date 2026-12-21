@@ -5,7 +5,7 @@ public struct OllamaClient: LLMClient {
     private let contextLength: Int
     private let streamer: HTTPStreamer
 
-    public init(baseURL: URL, contextLength: Int, session: URLSession = .shared,
+    public init(baseURL: URL, contextLength: Int, session: URLSession = .uncached,
                 sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.baseURL = baseURL
         self.contextLength = contextLength

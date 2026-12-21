@@ -6,7 +6,7 @@ public struct ClaudeClient: LLMClient {
     private let apiKey: String
     private let streamer: HTTPStreamer
 
-    public init(apiKey: String, session: URLSession = .shared,
+    public init(apiKey: String, session: URLSession = .uncached,
                 sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.apiKey = apiKey
         streamer = HTTPStreamer(session: session, sleep: sleep)

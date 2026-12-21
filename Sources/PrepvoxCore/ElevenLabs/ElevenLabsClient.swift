@@ -67,7 +67,7 @@ public struct ElevenLabsClient: Sendable {
     private let apiKey: String
     private let session: URLSession
 
-    public init(apiKey: String, session: URLSession = .shared) {
+    public init(apiKey: String, session: URLSession = .uncached) {
         self.apiKey = apiKey
         self.session = session
     }

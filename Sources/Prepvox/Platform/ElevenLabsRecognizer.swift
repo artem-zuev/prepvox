@@ -69,7 +69,7 @@ import PrepvoxCore
     }
 
     private func connect(_ continuation: AsyncStream<ListenerEvent>.Continuation) {
-        let socket = URLSession.shared.webSocketTask(with: client.realtimeURLRequest(languageCode: languageCode))
+        let socket = URLSession.uncached.webSocketTask(with: client.realtimeURLRequest(languageCode: languageCode))
         self.socket = socket
         socket.resume()
         feed.open(socket)
