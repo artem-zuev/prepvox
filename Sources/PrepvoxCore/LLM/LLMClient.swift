@@ -8,7 +8,7 @@ public enum StreamEvent: Equatable, Sendable {
 public enum LLMError: Error, Equatable {
     case http(status: Int, body: String)
     case stream(String)
-    case refusal(String?)
+    case refusal
     case decoding(String)
     case incomplete
     case cliNotFound(String)
@@ -29,7 +29,7 @@ extension LLMClient {
             case .textDelta(let delta):
                 text += delta
             case .stop(let reason):
-                if reason == "refusal" { throw LLMError.refusal(nil) }
+                if reason == "refusal" { throw LLMError.refusal }
                 if reason == "max_tokens" { throw LLMError.decoding("max_tokens") }
                 finished = true
             }

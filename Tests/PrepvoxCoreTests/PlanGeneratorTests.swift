@@ -49,7 +49,7 @@ private let sortedPlanJSON = #"{"blocks":[{"goal":"Warm up","minutes":5,"sample_
 
     @Test func schemaIsStrictAndHasNoNumericLimits() throws {
         let data = try JSONEncoder().encode(InterviewPlan.jsonSchema)
-        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let root = try jsonObject(data)
         #expect(root["additionalProperties"] as? Bool == false)
         #expect(root["required"] as? [String] == ["blocks", "opening_line"])
         let properties = try #require(root["properties"] as? [String: Any])
@@ -69,21 +69,11 @@ private let sortedPlanJSON = #"{"blocks":[{"goal":"Warm up","minutes":5,"sample_
 
 private let planJSON = #"{"blocks":[{"title":"Intro","goal":"Warm up","minutes":5,"sample_questions":["Who are you?"]}],"opening_line":"Hello there"}"#
 
-private func responseBody(text: String) throws -> String {
-    func event(_ payload: [String: Any]) throws -> String {
-        "data: " + String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self) + "\n\n"
-    }
-    return try event(["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": text]])
-        + event(["type": "message_delta", "delta": ["stop_reason": "end_turn"]])
-}
-
 extension NetworkTests {
     @Suite struct PlanGeneratorTests {
         private func generator(text: String) throws -> PlanGenerator {
-            let body = try responseBody(text: text)
-            let session = StubURLProtocol.session { request in
-                (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
-            }
+            let body = try anthropicStream([text])
+            let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
             return PlanGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }))
         }
 
@@ -92,8 +82,7 @@ extension NetworkTests {
             settings.interviewerPrompt = ""
             _ = try await generator(text: planJSON).makePlan(setup: setup, settings: settings)
             let request = try #require(StubURLProtocol.requests.first)
-            let data = try #require(request.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let json = try jsonObject(request.httpBody)
             #expect(json["model"] as? String == "claude-opus-5-5")
             #expect(json["stream"] as? Bool == true)
             #expect(json["max_tokens"] as? Int == 16000)

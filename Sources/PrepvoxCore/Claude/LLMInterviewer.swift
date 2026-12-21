@@ -25,7 +25,7 @@ public struct LLMInterviewer: InterviewerLLM {
                         case .textDelta(let text):
                             continuation.yield(text)
                         case .stop(let reason):
-                            if reason == "refusal" { throw LLMError.refusal(nil) }
+                            if reason == "refusal" { throw LLMError.refusal }
                             if reason == "max_tokens" { throw LLMError.decoding("max_tokens") }
                             continuation.finish()
                             return

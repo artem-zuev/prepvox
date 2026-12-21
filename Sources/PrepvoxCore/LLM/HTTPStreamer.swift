@@ -57,8 +57,7 @@ struct HTTPStreamer: Sendable {
             retryAfter: retryAfter)
     }
 
-    private func retrying<T>(canRetry: () -> Bool = { true },
-                             _ operation: () async throws -> T) async throws -> T {
+    private func retrying(canRetry: () -> Bool, _ operation: () async throws -> Void) async throws {
         var attempt = 0
         while true {
             do {

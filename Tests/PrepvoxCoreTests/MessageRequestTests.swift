@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import PrepvoxCore
 
-private func encoded(_ request: MessageRequest, stream: Bool = false) throws -> [String: Any] {
-    let data = try ClaudeClient.body(for: request, stream: stream)
-    return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+private func encoded(_ request: MessageRequest) throws -> [String: Any] {
+    let data = try ClaudeClient.body(for: request)
+    return try jsonObject(data)
 }
 
 @Test func encodesInterviewRequest() throws {
@@ -20,7 +20,7 @@ private func encoded(_ request: MessageRequest, stream: Bool = false) throws -> 
         effort: "low",
         thinkingBetweenTools: true
     )
-    let json = try encoded(request, stream: true)
+    let json = try encoded(request)
     #expect((json["thinking"] as? [String: Any])?["type"] as? String == "between_tools")
     let outputConfig = try #require(json["output_config"] as? [String: Any])
     #expect(outputConfig["effort"] as? String == "low")
@@ -47,7 +47,6 @@ private func encoded(_ request: MessageRequest, stream: Bool = false) throws -> 
     #expect(format["type"] as? String == "json_schema")
     #expect((format["schema"] as? [String: Any])?["type"] as? String == "object")
     #expect(json["thinking"] == nil)
-    #expect(json["stream"] as? Bool == false)
 }
 
 @Test func omitsOptionalKeys() throws {

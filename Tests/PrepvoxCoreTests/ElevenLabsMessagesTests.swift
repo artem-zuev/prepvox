@@ -5,7 +5,7 @@ import Testing
 struct ElevenLabsMessagesTests {
     private func json(_ chunk: InputAudioChunk) throws -> [String: Any] {
         let data = try JSONEncoder().encode(chunk)
-        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try jsonObject(data)
     }
 
     private func decode(_ text: String) -> RealtimeSTTEvent {
@@ -29,17 +29,9 @@ struct ElevenLabsMessagesTests {
         #expect(object["sample_rate"] as? Int == 16_000)
     }
 
-    @Test func decodesSessionStarted() {
-        #expect(decode(#"{"message_type":"session_started","session_id":"abc","config":{}}"#) == .sessionStarted)
-    }
-
     @Test func decodesPartial() {
         #expect(decode(#"{"message_type":"partial_transcript","text":"Hello wor"}"#) == .partial("Hello wor"))
         #expect(decode(#"{"message_type":"partial_transcript","text":""}"#) == .partial(""))
-    }
-
-    @Test func decodesCommitted() {
-        #expect(decode(#"{"message_type":"committed_transcript","text":"Hello world."}"#) == .committed("Hello world."))
     }
 
     @Test func decodesCommittedWithTimestamps() {

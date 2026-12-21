@@ -34,9 +34,6 @@ public enum Prompts {
 
     public static func interviewSystem(basePrompt: String, setup: InterviewSetup, plan: InterviewPlan) -> String {
         let language = languageName(setup.interviewLanguage)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let planJSON = String(decoding: try! encoder.encode(plan), as: UTF8.self)
         return """
         \(interviewer(basePrompt))
 
@@ -60,7 +57,7 @@ public enum Prompts {
         </resume>
 
         <plan>
-        \(planJSON)
+        \(json(plan))
         </plan>
         """
     }
@@ -71,11 +68,7 @@ public enum Prompts {
         let setup = interview.setup
         let native = languageName(setup.nativeLanguage)
         let language = languageName(setup.interviewLanguage)
-        let planJSON = interview.plan.map { plan in
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            return String(decoding: try! encoder.encode(plan), as: UTF8.self)
-        } ?? "No plan"
+        let planJSON = interview.plan.map(json) ?? "No plan"
         let transcript = transcript(interview.turns, interviewer: "Interviewer", candidate: "Candidate")
         return """
         Review this mock interview. The candidate is a native \(native) speaker practicing a job interview in \(language). The candidate's answers were transcribed by speech recognition, so some odd words may be recognition errors rather than the candidate's mistakes.

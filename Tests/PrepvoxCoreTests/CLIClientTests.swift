@@ -15,16 +15,6 @@ private func temporaryDirectory() throws -> URL {
     return url
 }
 
-private func collect(_ stream: AsyncThrowingStream<StreamEvent, Error>) async -> ([StreamEvent], Error?) {
-    var events: [StreamEvent] = []
-    do {
-        for try await event in stream { events.append(event) }
-        return (events, nil)
-    } catch {
-        return (events, error)
-    }
-}
-
 private func isAlive(_ pid: pid_t) -> Bool {
     kill(pid, 0) == 0
 }

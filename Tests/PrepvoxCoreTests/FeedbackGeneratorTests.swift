@@ -35,23 +35,10 @@ private func reportJSON(itemTurnIds: [Int]) throws -> String {
     return String(decoding: try JSONSerialization.data(withJSONObject: report), as: UTF8.self)
 }
 
-private func sseBody(deltas: [String], stopReason: String = "end_turn") throws -> String {
-    func event(_ payload: [String: Any]) throws -> String {
-        "event: x\ndata: " + String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self) + "\n\n"
-    }
-    var body = try event(["type": "message_start", "message": [String: Any]()])
-    for delta in deltas {
-        body += try event(["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": delta]])
-    }
-    body += try event(["type": "message_delta", "delta": ["stop_reason": stopReason]])
-    body += try event(["type": "message_stop"])
-    return body
-}
-
 @Suite struct FeedbackPromptTests {
     @Test func feedbackSchemaIsStrict() throws {
         let data = try JSONEncoder().encode(FeedbackReport.jsonSchema)
-        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let root = try jsonObject(data)
         #expect(root["additionalProperties"] as? Bool == false)
         #expect(Set(root["required"] as? [String] ?? []) == ["summary", "strengths", "items", "focus_areas"])
         let properties = try #require(root["properties"] as? [String: Any])
@@ -89,18 +76,15 @@ private func sseBody(deltas: [String], stopReason: String = "end_turn") throws -
 extension NetworkTests {
     @Suite struct FeedbackGeneratorTests {
         private func generator(body: String) -> FeedbackGenerator {
-            let session = StubURLProtocol.session { request in
-                (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
-            }
+            let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
             return FeedbackGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }))
         }
 
         @Test func requestShape() async throws {
-            let body = try sseBody(deltas: [reportJSON(itemTurnIds: [2])])
+            let body = try anthropicStream([reportJSON(itemTurnIds: [2])])
             _ = try await generator(body: body).makeReport(interview: feedbackInterview, settings: AppSettings())
             let request = try #require(StubURLProtocol.requests.first)
-            let data = try #require(request.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let json = try jsonObject(request.httpBody)
             #expect(json["model"] as? String == "claude-opus-5-5")
             #expect(json["stream"] as? Bool == true)
             #expect(json["max_tokens"] as? Int == 32000)
@@ -114,7 +98,7 @@ extension NetworkTests {
         @Test func decodesReportAndDropsUnknownTurnIds() async throws {
             let full = try reportJSON(itemTurnIds: [2, 1, 99])
             let cut = full.index(full.startIndex, offsetBy: full.count / 2)
-            let body = try sseBody(deltas: [String(full[..<cut]), String(full[cut...])])
+            let body = try anthropicStream([String(full[..<cut]), String(full[cut...])])
             let report = try await generator(body: body).makeReport(interview: feedbackInterview, settings: AppSettings())
             #expect(report.summary == "S")
             #expect(report.items.map(\.turnId) == [2])
@@ -122,14 +106,14 @@ extension NetworkTests {
         }
 
         @Test func refusalThrows() async throws {
-            let body = try sseBody(deltas: [], stopReason: "refusal")
-            await #expect(throws: LLMError.refusal(nil)) {
+            let body = try anthropicStream([], stopReason: "refusal")
+            await #expect(throws: LLMError.refusal) {
                 _ = try await generator(body: body).makeReport(interview: feedbackInterview, settings: AppSettings())
             }
         }
 
         @Test func badJSONThrowsDecoding() async throws {
-            let body = try sseBody(deltas: ["oops"])
+            let body = try anthropicStream(["oops"])
             await #expect(throws: LLMError.decoding("oops")) {
                 _ = try await generator(body: body).makeReport(interview: feedbackInterview, settings: AppSettings())
             }

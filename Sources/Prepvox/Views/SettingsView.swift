@@ -387,7 +387,7 @@ private struct ElevenLabsPane: View {
             }
         } catch {
             guard !Task.isCancelled else { return }
-            voiceList = .failed(Self.message(for: error))
+            voiceList = .failed(ElevenLabsErrorMessage.text(for: error))
         }
     }
 
@@ -418,18 +418,7 @@ private struct ElevenLabsPane: View {
             select(addedId, persona: updated.first { $0.id == addedId }?.persona)
             voiceIdInput = ""
         } catch {
-            addVoiceError = Self.message(for: error)
-        }
-    }
-
-    private static func message(for error: Error) -> String {
-        if let detail = (error as? ElevenLabsError)?.detail {
-            return String(localized: "ElevenLabs: \(detail)")
-        }
-        return switch error {
-        case ElevenLabsError.http(401, _): String(localized: "ElevenLabs rejected the key. Check it and save it again.")
-        case ElevenLabsError.http(let status, _): String(localized: "ElevenLabs error (HTTP \(status)).")
-        default: error.localizedDescription
+            addVoiceError = ElevenLabsErrorMessage.text(for: error)
         }
     }
 }

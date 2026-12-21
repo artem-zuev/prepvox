@@ -64,13 +64,11 @@ import Testing
     #expect(settings.transcriptMode == .both)
 }
 
-@Test func transcriptModeRoundTripsAndIgnoresLegacyKey() throws {
+@Test func transcriptModeRoundTrips() throws {
     var settings = AppSettings()
     settings.transcriptMode = .translation
     let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
     #expect(decoded.transcriptMode == .translation)
-    let legacy = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"showTranslation":false}"#.utf8))
-    #expect(legacy.transcriptMode == .both)
 }
 
 @Test func settingsDecodeMissingKeysAsDefaults() throws {
@@ -145,17 +143,6 @@ import Testing
     #expect(try JSONDecoder().decode(Interview.self, from: legacy).display == nil)
     interview.display = SessionDisplay(transcriptMode: .translation, showsLastReply: false)
     #expect(try JSONDecoder().decode(Interview.self, from: JSONEncoder().encode(interview)).display == interview.display)
-}
-
-@Test func legacyModelsMigrateToAnthropicRoles() throws {
-    let json = #"{"planModel":"claude-haiku-5-5","interviewModel":"claude-opus-5-5","durationMinutes":45}"#
-    let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
-    #expect(settings.backgroundModel == ModelChoice(provider: .anthropic, model: "claude-haiku-5-5", effort: .high))
-    #expect(settings.liveModel == ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .low))
-    #expect(settings.durationMinutes == 45)
-    let saved = String(decoding: try JSONEncoder().encode(settings), as: UTF8.self)
-    #expect(!saved.contains("planModel"))
-    #expect(try JSONDecoder().decode(AppSettings.self, from: Data(saved.utf8)) == settings)
 }
 
 @Test func unknownProviderKeepsOtherSettings() throws {

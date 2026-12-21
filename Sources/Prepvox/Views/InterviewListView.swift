@@ -275,8 +275,8 @@ private struct InterviewDetailView: View {
                 Text(interview.setup.displayTitle)
                     .font(.title.bold())
                 HStack(spacing: 14) {
-                    chip(systemImage: "globe", tint: .blue, text: "\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage))")
-                    chip(systemImage: "clock", tint: .orange, text: "\(interview.setup.durationMinutes) min")
+                    Chip(systemImage: "globe", tint: .blue, text: "\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage))")
+                    Chip(systemImage: "clock", tint: .orange, text: "\(interview.setup.durationMinutes) min")
                     StatusBadge(status: interview.status)
                 }
                 Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
@@ -320,7 +320,7 @@ private struct InterviewDetailView: View {
                     Text(message).foregroundStyle(.red)
                     Button("Try again") { appState.generateReport(for: interview.id) }
                 }
-            case nil where interview.turns.contains { $0.speaker == .candidate && !$0.text.isEmpty }:
+            case nil where interview.hasAnswers:
                 Button { appState.generateReport(for: interview.id) } label: {
                     Label("Get feedback", systemImage: "sparkles")
                 }
@@ -340,13 +340,6 @@ private struct InterviewDetailView: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-    }
-
-    private func chip(systemImage: String, tint: Color, text: String) -> some View {
-        HStack(spacing: 6) {
-            IconTile(systemImage: systemImage, tint: tint, size: 22)
-            Text(text)
-        }
     }
 }
 

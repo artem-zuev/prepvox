@@ -38,7 +38,7 @@ private let request = MessageRequest(model: "m", maxTokens: 10, messages: [Messa
 
 @Test func decodeThrowsRefusal() async {
     let client = ScriptedClient(events: [.stop(reason: "refusal")])
-    await #expect(throws: LLMError.refusal(nil)) { let _: Sample = try await client.decode(request) }
+    await #expect(throws: LLMError.refusal) { let _: Sample = try await client.decode(request) }
 }
 
 @Test func decodeThrowsDecodingWithText() async {

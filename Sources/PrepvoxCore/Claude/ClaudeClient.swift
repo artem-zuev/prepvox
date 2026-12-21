@@ -12,10 +12,10 @@ public struct ClaudeClient: LLMClient {
         streamer = HTTPStreamer(session: session, sleep: sleep)
     }
 
-    static func body(for request: MessageRequest, stream: Bool) throws -> Data {
+    static func body(for request: MessageRequest) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        return try encoder.encode(Body(request: request, stream: stream))
+        return try encoder.encode(Body(request: request))
     }
 
     public func stream(_ request: MessageRequest) -> AsyncThrowingStream<StreamEvent, Error> {
@@ -31,13 +31,12 @@ public struct ClaudeClient: LLMClient {
         urlRequest.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         urlRequest.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
         urlRequest.setValue("application/json", forHTTPHeaderField: "content-type")
-        urlRequest.httpBody = try Self.body(for: request, stream: true)
+        urlRequest.httpBody = try Self.body(for: request)
         return urlRequest
     }
 
     private struct Body: Encodable {
         var request: MessageRequest
-        var stream: Bool
 
         private enum CodingKeys: String, CodingKey {
             case model, system, messages, thinking, fallbacks, stream
@@ -77,7 +76,7 @@ public struct ClaudeClient: LLMClient {
             if !request.model.hasPrefix("claude-haiku") {
                 try container.encode("default", forKey: .fallbacks)
             }
-            try container.encode(stream, forKey: .stream)
+            try container.encode(true, forKey: .stream)
         }
     }
 }

@@ -44,6 +44,19 @@ struct IconTile: View {
     }
 }
 
+struct Chip: View {
+    let systemImage: String
+    let tint: Color
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            IconTile(systemImage: systemImage, tint: tint, size: 22)
+            Text(text)
+        }
+    }
+}
+
 struct SettingsRow<Trailing: View>: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey?

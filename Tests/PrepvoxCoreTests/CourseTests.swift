@@ -113,7 +113,7 @@ private func schemaText(_ schema: JSONValue) throws -> String {
 @Suite struct LessonPlanTests {
     @Test func lessonSchemaAddsKindAndCard() throws {
         let data = try JSONEncoder().encode(InterviewPlan.lessonSchema)
-        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let root = try jsonObject(data)
         let blocks = try #require((root["properties"] as? [String: Any])?["blocks"] as? [String: Any])
         let items = try #require(blocks["items"] as? [String: Any])
         #expect(Set(items["required"] as? [String] ?? []) == ["title", "goal", "minutes", "sample_questions", "kind", "card"])
@@ -243,21 +243,11 @@ private func schemaText(_ schema: JSONValue) throws -> String {
     }
 }
 
-private func sse(_ text: String) throws -> String {
-    func event(_ payload: [String: Any]) throws -> String {
-        "data: " + String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self) + "\n\n"
-    }
-    return try event(["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": text]])
-        + event(["type": "message_delta", "delta": ["stop_reason": "end_turn"]])
-}
-
 extension NetworkTests {
     @Suite struct CourseGeneratorTests {
         private func generator(_ json: String) throws -> CourseGenerator {
-            let body = try sse(json)
-            let session = StubURLProtocol.session { request in
-                (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
-            }
+            let body = try anthropicStream([json])
+            let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
             return CourseGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }), model: ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .high))
         }
 
@@ -267,8 +257,7 @@ extension NetworkTests {
             #expect(plan.blocks.map { $0.card?.replacingOccurrences(of: "\n", with: "") } == ["<p>Regel</p>", nil, nil])
             #expect(plan.blocks.first?.kind == .theory)
             let request = try #require(StubURLProtocol.requests.first)
-            let data = try #require(request.httpBody)
-            let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let body = try jsonObject(request.httpBody)
             #expect(body["model"] as? String == "claude-opus-5-5")
             #expect(body["stream"] as? Bool == true)
             let messages = try #require(body["messages"] as? [[String: Any]])
@@ -284,8 +273,7 @@ extension NetworkTests {
             let review = try await generator(json).reviewLesson(course: makeCourse(), session: session, lesson: 1)
             #expect(review.report.items.map(\.turnId) == [1])
             let request = try #require(StubURLProtocol.requests.first)
-            let data = try #require(request.httpBody)
-            let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let body = try jsonObject(request.httpBody)
             #expect(body["max_tokens"] as? Int == 32000)
         }
     }

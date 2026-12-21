@@ -9,12 +9,6 @@ private final class SleepRecorder: @unchecked Sendable {
     func record(_ duration: Duration) { lock.withLock { stored.append(duration) } }
 }
 
-private typealias Reply = (HTTPURLResponse, Data)
-
-private func reply(_ status: Int, _ body: String, url: URL, headers: [String: String] = [:]) -> Reply {
-    (HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!, Data(body.utf8))
-}
-
 private func sse(_ events: [String]) -> String {
     events.map { "event: x\ndata: \($0)\n\n" }.joined()
 }
@@ -35,22 +29,12 @@ private func makeRequest(schema: JSONValue? = nil) -> MessageRequest {
 
 private func bodyJSON(_ request: URLRequest) throws -> [String: Any] {
     let data = try #require(request.httpBody)
-    return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-}
-
-private func collect(_ stream: AsyncThrowingStream<StreamEvent, Error>) async -> ([StreamEvent], Error?) {
-    var events: [StreamEvent] = []
-    do {
-        for try await event in stream { events.append(event) }
-        return (events, nil)
-    } catch {
-        return (events, error)
-    }
+    return try jsonObject(data)
 }
 
 extension NetworkTests {
     @Suite struct ClaudeClientTests {
-        private func client(_ recorder: SleepRecorder, _ handler: @escaping @Sendable (URLRequest) throws -> Reply) -> ClaudeClient {
+        private func client(_ recorder: SleepRecorder, _ handler: @escaping StubURLProtocol.Handler) -> ClaudeClient {
             ClaudeClient(apiKey: "sk-test", session: StubURLProtocol.session(handler: handler), sleep: { recorder.record($0) })
         }
 
@@ -174,7 +158,7 @@ extension NetworkTests {
         @Test func bodyEncodingIsStable() throws {
             let schema: JSONValue = ["type": "object", "properties": ["a": 1, "b": 2, "c": 3, "d": 4], "required": ["a"], "title": "t"]
             let request = makeRequest(schema: schema)
-            #expect(try ClaudeClient.body(for: request, stream: true) == ClaudeClient.body(for: request, stream: true))
+            #expect(try ClaudeClient.body(for: request) == ClaudeClient.body(for: request))
         }
     }
 }

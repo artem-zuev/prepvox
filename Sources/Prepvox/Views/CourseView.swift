@@ -47,9 +47,9 @@ struct CourseView: View {
                 Text(course.displayTitle)
                     .font(.title.bold())
                 HStack(spacing: 14) {
-                    chip(systemImage: "globe", tint: .blue, text: "\(LanguageOptions.name(course.setup.targetLanguage)) → \(LanguageOptions.name(course.setup.nativeLanguage))")
-                    chip(systemImage: "calendar", tint: .purple, text: String(localized: "\(course.setup.weeks) weeks · \(course.setup.lessonCount) lessons"))
-                    chip(systemImage: "clock", tint: .orange, text: String(localized: "\(course.setup.lessonMinutes) min"))
+                    Chip(systemImage: "globe", tint: .blue, text: "\(LanguageOptions.name(course.setup.targetLanguage)) → \(LanguageOptions.name(course.setup.nativeLanguage))")
+                    Chip(systemImage: "calendar", tint: .purple, text: String(localized: "\(course.setup.weeks) weeks · \(course.setup.lessonCount) lessons"))
+                    Chip(systemImage: "clock", tint: .orange, text: String(localized: "\(course.setup.lessonMinutes) min"))
                 }
                 Text(course.progressText)
                     .font(.callout)
@@ -234,13 +234,6 @@ struct CourseView: View {
                 .buttonStyle(.link)
                 if open { ReportView(interview: session) }
             }
-        }
-    }
-
-    private func chip(systemImage: String, tint: Color, text: String) -> some View {
-        HStack(spacing: 6) {
-            IconTile(systemImage: systemImage, tint: tint, size: 22)
-            Text(text)
         }
     }
 }

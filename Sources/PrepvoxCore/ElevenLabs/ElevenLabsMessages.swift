@@ -26,9 +26,7 @@ public struct InputAudioChunk: Encodable, Sendable {
 }
 
 public enum RealtimeSTTEvent: Equatable, Sendable {
-    case sessionStarted
     case partial(String)
-    case committed(String)
     case committedWithTimestamps(String, words: [TimedWord])
     case error(String)
     case other
@@ -63,12 +61,8 @@ public enum RealtimeSTTEvent: Equatable, Sendable {
         guard let message = try? JSONDecoder().decode(Message.self, from: data) else { return .other }
         let text = message.text ?? ""
         switch message.messageType {
-        case "session_started":
-            return .sessionStarted
         case "partial_transcript":
             return .partial(text)
-        case "committed_transcript":
-            return .committed(text)
         case "committed_transcript_with_timestamps":
             let words = (message.words ?? []).compactMap { word -> TimedWord? in
                 guard word.type == "word", let start = word.start, let end = word.end else { return nil }

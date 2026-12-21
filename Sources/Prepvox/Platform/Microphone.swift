@@ -144,3 +144,7 @@ private final class Receiver: NSObject, AVCaptureAudioDataOutputSampleBufferDele
         deliver(buffer)
     }
 }
+
+struct MicrophoneDeniedError: LocalizedError {
+    var errorDescription: String? { String(localized: "Microphone access is denied") }
+}

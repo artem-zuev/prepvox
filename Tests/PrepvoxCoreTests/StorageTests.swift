@@ -34,10 +34,9 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
     let storage = makeStorage()
     let interview = makeInterview()
     try storage.save(interview)
-    let url = storage.answerAudioURL(interviewId: interview.id, turnId: 3)
+    let url = storage.sessionAudioURL(interviewId: interview.id)
     #expect(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path))
-    #expect(url.path.hasSuffix("answers/3.m4a"))
-    #expect(storage.sessionAudioURL(interviewId: interview.id).path.hasSuffix("answers/session.m4a"))
+    #expect(url.path.hasSuffix("answers/session.m4a"))
 }
 
 @Test func listSortedNewestFirst() throws {

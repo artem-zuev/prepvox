@@ -59,10 +59,6 @@ public struct Storage: Sendable {
         try discard(courseDirectory(id))
     }
 
-    public func answerAudioURL(interviewId: UUID, turnId: Int) -> URL {
-        interviewDirectory(interviewId).appendingPathComponent("answers/\(turnId).m4a")
-    }
-
     public static let sessionAudioFile = "answers/session.m4a"
 
     public func sessionAudioURL(interviewId: UUID) -> URL {

@@ -107,6 +107,8 @@ final class SessionModel {
     var interviewLanguageCode: String { languageCode(interview?.setup.interviewLanguage) }
     var nativeLanguageCode: String { languageCode(interview?.setup.nativeLanguage) }
 
+    private static let silenceToPrefetch: TimeInterval = 1
+
     private var stage: Phase = .preparing
     private let interviewId: UUID
     private let appState: AppState
@@ -189,7 +191,7 @@ final class SessionModel {
         }
         guard await Microphone.requestPermission() else {
             microphoneDenied = true
-            abandonStart(String(localized: "Microphone access is denied"))
+            abandonStart(MicrophoneDeniedError().localizedDescription)
             return
         }
         guard isStillStarting else { return }
@@ -257,7 +259,7 @@ final class SessionModel {
             ),
             speech: speechOutput,
             recognizer: listener,
-            silenceToPrefetch: settings.silenceToPrefetch,
+            silenceToPrefetch: Self.silenceToPrefetch,
             silenceToCommit: settings.silenceToCommit,
             describeError: { LLMErrorMessage.text(for: $0, provider: settings.liveModel.provider) },
             now: { ProcessInfo.processInfo.systemUptime - startUptime }

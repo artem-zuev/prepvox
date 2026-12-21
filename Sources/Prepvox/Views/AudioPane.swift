@@ -74,7 +74,7 @@ final class AudioTestModel {
                     self.handle(event)
                 }
                 guard let self, self.recognizer === recognizer, let failure = recognizer.failure else { return }
-                errorMessage = String(localized: "Speech recognition stopped: \(Self.message(for: failure))")
+                errorMessage = String(localized: "Speech recognition stopped: \(ElevenLabsErrorMessage.text(for: failure))")
             }
             recognizer.setListening(true)
             startedAt = ProcessInfo.processInfo.systemUptime
@@ -142,16 +142,8 @@ final class AudioTestModel {
             return AppleSpeechSynthesizer(language: setup.language, player: player)
         }
         let synthesizer = ElevenLabsSynthesizer(client: ElevenLabsClient(apiKey: key), voiceId: setup.voiceId ?? ElevenLabsClient.defaultVoiceId, player: player)
-        synthesizer.onFailure = { [weak self] in self?.errorMessage = Self.message(for: $0) }
+        synthesizer.onFailure = { [weak self] in self?.errorMessage = ElevenLabsErrorMessage.text(for: $0) }
         return synthesizer
-    }
-
-    private static func message(for error: Error) -> String {
-        switch error as? ElevenLabsError {
-        case .http(let status, let body): String(localized: "ElevenLabs error (HTTP \(status)): \(body)")
-        case .socket(let message): String(localized: "ElevenLabs error: \(message)")
-        case nil: error.localizedDescription
-        }
     }
 
     private func handleLevel(_ rms: Float, at time: TimeInterval) {
@@ -189,10 +181,6 @@ final class AudioTestModel {
             break
         }
     }
-}
-
-private struct MicrophoneDeniedError: LocalizedError {
-    var errorDescription: String? { String(localized: "Microphone access is denied") }
 }
 
 struct AudioPane: View {

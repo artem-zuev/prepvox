@@ -8,16 +8,6 @@ private func reply(_ status: Int, _ body: Data) -> @Sendable (URLRequest) throws
     }
 }
 
-private func collect(_ stream: AsyncThrowingStream<Data, Error>) async -> ([Data], Error?) {
-    var chunks: [Data] = []
-    do {
-        for try await chunk in stream { chunks.append(chunk) }
-        return (chunks, nil)
-    } catch {
-        return (chunks, error)
-    }
-}
-
 extension NetworkTests {
     @Suite struct ElevenLabsClientTests {
         @Test func streamSpeechRequestShape() async throws {
@@ -29,8 +19,7 @@ extension NetworkTests {
             #expect(request.url?.absoluteString == "https://api.elevenlabs.io/v1/text-to-speech/voice123/stream?output_format=pcm_24000")
             #expect(request.value(forHTTPHeaderField: "xi-api-key") == "xi-test")
             #expect(request.value(forHTTPHeaderField: "content-type") == "application/json")
-            let body = try #require(request.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let json = try jsonObject(request.httpBody)
             #expect(json["text"] as? String == "How are you?")
             #expect(json["model_id"] as? String == "eleven_flash_v2_5")
             #expect(json["previous_text"] as? String == "Hello.")
@@ -40,8 +29,7 @@ extension NetworkTests {
             let client = ElevenLabsClient(apiKey: "k", session: StubURLProtocol.session(handler: reply(200, Data())))
             _ = await collect(client.streamSpeech(text: "Hi", voiceId: "v", previousText: nil))
             let request = try #require(StubURLProtocol.requests.first)
-            let body = try #require(request.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let json = try jsonObject(request.httpBody)
             #expect(json["previous_text"] == nil)
         }
 

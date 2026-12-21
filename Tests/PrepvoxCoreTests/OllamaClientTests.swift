@@ -2,26 +2,12 @@ import Foundation
 import Testing
 @testable import PrepvoxCore
 
-private func reply(_ status: Int, _ body: String, url: URL) -> (HTTPURLResponse, Data) {
-    (HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
-}
-
 private func line(content: String = "", thinking: String? = nil, done: Bool = false, reason: String? = nil) -> String {
     var message: [String: Any] = ["role": "assistant", "content": content]
     if let thinking { message["thinking"] = thinking }
     var payload: [String: Any] = ["model": "qwen3", "message": message, "done": done]
     if let reason { payload["done_reason"] = reason }
     return String(decoding: try! JSONSerialization.data(withJSONObject: payload), as: UTF8.self) + "\n"
-}
-
-private func collect(_ stream: AsyncThrowingStream<StreamEvent, Error>) async -> ([StreamEvent], Error?) {
-    var events: [StreamEvent] = []
-    do {
-        for try await event in stream { events.append(event) }
-        return (events, nil)
-    } catch {
-        return (events, error)
-    }
 }
 
 private func request(effort: String?, schema: JSONValue? = nil) -> MessageRequest {
@@ -39,8 +25,7 @@ extension NetworkTests {
 
         private func sentJSON() throws -> [String: Any] {
             let sent = try #require(StubURLProtocol.requests.last)
-            let body = try #require(sent.httpBody)
-            return try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            return try jsonObject(sent.httpBody)
         }
 
         @Test func requestShape() async throws {

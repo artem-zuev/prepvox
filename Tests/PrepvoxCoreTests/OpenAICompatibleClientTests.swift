@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import PrepvoxCore
 
-private func reply(_ status: Int, _ body: String, url: URL) -> (HTTPURLResponse, Data) {
-    (HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
-}
-
 private func sse(_ chunks: [String]) -> String {
     chunks.map { "data: \($0)\n\n" }.joined() + "data: [DONE]\n\n"
 }
@@ -17,16 +13,6 @@ private func chunk(content: String? = nil, reasoning: String? = nil, finish: Str
     let choice: [String: Any] = ["index": 0, "delta": delta, "finish_reason": finish ?? NSNull()]
     let payload: [String: Any] = ["id": "c1", "object": "chat.completion.chunk", "choices": [choice]]
     return String(decoding: try! JSONSerialization.data(withJSONObject: payload), as: UTF8.self)
-}
-
-private func collect(_ stream: AsyncThrowingStream<StreamEvent, Error>) async -> ([StreamEvent], Error?) {
-    var events: [StreamEvent] = []
-    do {
-        for try await event in stream { events.append(event) }
-        return (events, nil)
-    } catch {
-        return (events, error)
-    }
 }
 
 private let request = MessageRequest(
@@ -50,8 +36,7 @@ extension NetworkTests {
             #expect(sent.url?.absoluteString == "http://localhost:1234/v1/chat/completions")
             #expect(sent.value(forHTTPHeaderField: "Authorization") == "Bearer sk-or")
             #expect(sent.value(forHTTPHeaderField: "Content-Type") == "application/json")
-            let body = try #require(sent.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let json = try jsonObject(sent.httpBody)
             #expect(json["model"] as? String == "openai/gpt-oss-20b")
             #expect(json["stream"] as? Bool == true)
             #expect(json["max_tokens"] as? Int == 1024)
@@ -73,8 +58,7 @@ extension NetworkTests {
             let session = StubURLProtocol.session { reply(200, sse([chunk(finish: "stop")]), url: $0.url!) }
             let client = OpenAICompatibleClient(baseURL: URL(string: "https://api.openai.com/v1")!, apiKey: "k", session: session)
             _ = await collect(client.stream(MessageRequest(model: model, maxTokens: 10, messages: [Message(role: .user, content: "hi")], effort: "low")))
-            let body = try #require(StubURLProtocol.requests.first?.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let json = try jsonObject(StubURLProtocol.requests.first?.httpBody)
             #expect(json["max_completion_tokens"] as? Int == 10)
             #expect(json["max_tokens"] == nil)
             #expect(json["reasoning_effort"] as? String == effort)
@@ -86,8 +70,7 @@ extension NetworkTests {
             _ = await collect(client.stream(plain))
             let sent = try #require(StubURLProtocol.requests.first)
             #expect(sent.value(forHTTPHeaderField: "Authorization") == nil)
-            let body = try #require(sent.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let json = try jsonObject(sent.httpBody)
             #expect(json["response_format"] == nil)
             #expect(json["reasoning_effort"] == nil)
             #expect((json["messages"] as? [[String: String]])?.map { $0["role"] } == ["user"])
