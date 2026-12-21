@@ -10,6 +10,7 @@ extension InterviewSetup {
 
 struct InterviewListView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
     @State private var showingNew = false
     @State private var showingNewCourse = false
     @State private var renaming: ListItem?
@@ -61,7 +62,7 @@ struct InterviewListView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 HStack {
-                    SettingsLink {
+                    Button { openWindow(id: "settings") } label: {
                         Image(systemName: "gearshape")
                             .font(.title3)
                             .foregroundStyle(.secondary)

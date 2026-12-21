@@ -149,6 +149,19 @@ struct PrepvoxApp: App {
         .commandsRemoved()
         .restorationBehavior(.disabled)
         .environment(appState)
-        Settings { SettingsView().environment(appState) }
+        Window("Prepvox Settings", id: "settings") { SettingsView().environment(appState) }
+            .restorationBehavior(.disabled)
+            .commands {
+                CommandGroup(replacing: .appSettings) { SettingsCommand() }
+            }
+    }
+}
+
+private struct SettingsCommand: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Settings…") { openWindow(id: "settings") }
+            .keyboardShortcut(",")
     }
 }
