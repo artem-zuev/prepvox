@@ -12,7 +12,7 @@ private extension TurnController {
 }
 
 struct LiveSessionView: View {
-    let model: SessionModel
+    @Bindable var model: SessionModel
     let controller: TurnController
     @State private var confirmingEnd = false
 
@@ -95,13 +95,28 @@ struct LiveSessionView: View {
         case .speaking:
             Text(controller.currentPhrase)
         case .listening, .thinking:
-            Text(controller.liveAnswer)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
-                .truncationMode(.head)
+            VStack(spacing: 10) {
+                if model.display.showsLastReply, let lastReply, !lastReply.isEmpty {
+                    Text(lastReply)
+                    liveAnswer.font(.body)
+                } else {
+                    liveAnswer
+                }
+            }
         default:
             EmptyView()
         }
+    }
+
+    private var lastReply: String? {
+        controller.turns.last { $0.speaker == .interviewer }?.text
+    }
+
+    private var liveAnswer: some View {
+        Text(controller.liveAnswer)
+            .foregroundStyle(.secondary)
+            .lineLimit(3)
+            .truncationMode(.head)
     }
 
     private var banners: some View {
@@ -138,6 +153,11 @@ struct LiveSessionView: View {
                 .disabled(controller.state != .listening)
             Button("Interrupt") { controller.interrupt() }
                 .disabled(controller.displayState != .speaking)
+            Toggle(isOn: $model.display.showsLastReply) {
+                Label("Last reply", systemImage: "text.bubble")
+            }
+            .toggleStyle(.button)
+            .help(model.mode == .interview ? "Show the interviewer's last reply while you answer" : "Show the teacher's last reply while you answer")
             Button(model.mode.choose(interview: "End interview", placement: "End level check", lesson: "End lesson"), role: .destructive) { confirmingEnd = true }
                 .tint(.red)
         }
@@ -232,44 +252,53 @@ private struct TranscriptView: View {
             HStack {
                 Text("Transcript").font(.headline)
                 Spacer()
-                if model.translationAvailable {
-                    Picker("Transcript languages", selection: $model.transcriptMode) {
-                        Text("Both").tag(TranscriptMode.both)
-                        Text(verbatim: model.interviewLanguageCode).tag(TranscriptMode.original)
-                        Text(verbatim: model.nativeLanguageCode).tag(TranscriptMode.translation)
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .fixedSize()
+                Picker("Transcript languages", selection: $model.transcriptMode) {
+                    if model.translationAvailable { Text("Both").tag(TranscriptMode.both) }
+                    Text(verbatim: model.interviewLanguageCode).tag(TranscriptMode.original)
+                    if model.translationAvailable { Text(verbatim: model.nativeLanguageCode).tag(TranscriptMode.translation) }
+                    Text("Off").tag(TranscriptMode.off)
                 }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
             }
             .padding(16)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(controller.turns) { turn in
-                        VStack(alignment: .leading, spacing: 4) {
-                            caption(for: turn.speaker, at: turn.startedAt)
-                            lines(for: turn)
-                        }
+            if model.transcriptMode == .off {
+                Text("Transcript is off")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                turns
+            }
+        }
+        .background(Color.primary.opacity(0.03))
+    }
+
+    private var turns: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(controller.turns) { turn in
+                    VStack(alignment: .leading, spacing: 4) {
+                        caption(for: turn.speaker, at: turn.startedAt)
+                        lines(for: turn)
                     }
-                    if controller.displayState == .listening || controller.displayState == .thinking {
-                        VStack(alignment: .leading, spacing: 4) {
-                            caption(for: .candidate, at: controller.turns.last?.endedAt ?? 0)
-                            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                                let caretVisible = Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-                                Text("\(Text(controller.liveAnswer))\(Text(verbatim: " ▍").foregroundStyle(caretVisible ? Color.blue : .clear))")
-                                    .foregroundStyle(.secondary)
-                            }
+                }
+                if controller.displayState == .listening || controller.displayState == .thinking {
+                    VStack(alignment: .leading, spacing: 4) {
+                        caption(for: .candidate, at: controller.turns.last?.endedAt ?? 0)
+                        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                            let caretVisible = Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                            Text("\(Text(controller.liveAnswer))\(Text(verbatim: " ▍").foregroundStyle(caretVisible ? Color.blue : .clear))")
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .defaultScrollAnchor(.bottom)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color.primary.opacity(0.03))
+        .defaultScrollAnchor(.bottom)
     }
 
     private func caption(for speaker: Speaker, at time: TimeInterval) -> some View {
@@ -286,10 +315,10 @@ private struct TranscriptView: View {
     private func lines(for turn: Turn) -> some View {
         let original = text(for: turn)
         let translated = model.translations[original]
-        switch model.translationAvailable ? model.transcriptMode : .original {
+        switch model.transcriptMode {
         case .both:
             Text(original).textSelection(.enabled)
-            if !original.isEmpty {
+            if !original.isEmpty, translated != nil || !model.untranslatable.contains(original) {
                 Text(translated ?? "…")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -303,6 +332,8 @@ private struct TranscriptView: View {
             } else {
                 Text(original).italic().foregroundStyle(.secondary).textSelection(.enabled)
             }
+        case .off:
+            EmptyView()
         }
     }
 

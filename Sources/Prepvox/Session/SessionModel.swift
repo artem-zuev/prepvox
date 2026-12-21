@@ -93,9 +93,14 @@ final class SessionModel {
     private(set) var saveError: String?
     private(set) var translations: [String: String] = [:]
     private(set) var translationAvailable = false
+    private(set) var untranslatable: Set<String> = []
     private(set) var teacherPersona: VoicePersona?
+    var display: SessionDisplay {
+        didSet { saveDisplay() }
+    }
     var transcriptMode: TranscriptMode {
-        didSet { appState.settings.transcriptMode = transcriptMode }
+        get { translationAvailable || display.transcriptMode == .off ? display.transcriptMode : .original }
+        set { display.transcriptMode = newValue }
     }
 
     var mode: SessionMode { (interview ?? appState.interviews.first { $0.id == interviewId })?.mode ?? .interview }
@@ -116,12 +121,13 @@ final class SessionModel {
     private var closed = false
     private var translator: AppleTranslator?
     private var translating: Set<String> = []
-    private var untranslatable: Set<String> = []
 
     init(interviewId: UUID, appState: AppState) {
         self.interviewId = interviewId
         self.appState = appState
-        transcriptMode = appState.settings.transcriptMode
+        let session = appState.interviews.first { $0.id == interviewId }
+        let stored = session?.course == nil ? session?.display : session.flatMap { appState.course(of: $0)?.display }
+        display = stored ?? SessionDisplay(transcriptMode: appState.settings.transcriptMode)
     }
 
     func prepare() async {
@@ -356,6 +362,14 @@ final class SessionModel {
                 translations[text] = translated
                 save()
             }
+        }
+    }
+
+    private func saveDisplay() {
+        if let courseId = interview?.course?.courseId {
+            _ = try? appState.update(course: courseId) { $0.display = display }
+        } else {
+            _ = try? appState.update(interview: interviewId) { $0.display = display }
         }
     }
 

@@ -12,7 +12,17 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable {
 }
 
 public enum TranscriptMode: String, Codable, CaseIterable, Sendable {
-    case both, original, translation
+    case both, original, translation, off
+}
+
+public struct SessionDisplay: Codable, Equatable, Sendable {
+    public var transcriptMode: TranscriptMode
+    public var showsLastReply: Bool
+
+    public init(transcriptMode: TranscriptMode, showsLastReply: Bool = true) {
+        self.transcriptMode = transcriptMode
+        self.showsLastReply = showsLastReply
+    }
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {

@@ -85,6 +85,7 @@ public struct Interview: Codable, Identifiable, Sendable {
     public var turns: [Turn]
     public var report: FeedbackReport?
     public var course: CourseLink?
+    public var display: SessionDisplay?
 
     public init(id: UUID, createdAt: Date, setup: InterviewSetup, status: InterviewStatus, plan: InterviewPlan?, turns: [Turn], report: FeedbackReport?, course: CourseLink? = nil) {
         self.id = id

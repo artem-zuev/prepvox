@@ -548,6 +548,7 @@ extension TranscriptMode {
         case .both: String(localized: "Both languages")
         case .original: String(localized: "Interview language only")
         case .translation: String(localized: "Native language only")
+        case .off: String(localized: "Off")
         }
     }
 }

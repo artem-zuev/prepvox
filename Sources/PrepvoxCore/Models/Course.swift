@@ -118,6 +118,7 @@ public struct Course: Codable, Equatable, Identifiable, Sendable {
     public var plan: CoursePlan?
     public var profile: StudentProfile
     public var lessons: [LessonRecord]
+    public var display: SessionDisplay?
 
     public init(id: UUID, createdAt: Date, setup: CourseSetup) {
         self.id = id

@@ -114,3 +114,35 @@ import Testing
     #expect(unknown.elevenLabsVoicePersona == nil)
     #expect(unknown.durationMinutes == 45)
 }
+
+@Test func transcriptModeOffDecodes() throws {
+    let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"transcriptMode":"off"}"#.utf8))
+    #expect(settings.transcriptMode == .off)
+}
+
+@Test func sessionDisplayDefaultsToShowingLastReply() {
+    #expect(SessionDisplay(transcriptMode: .both).showsLastReply)
+}
+
+@Test func courseDisplayIsOptionalAndRoundTrips() throws {
+    var course = Course(id: UUID(), createdAt: Date(timeIntervalSince1970: 0),
+                        setup: CourseSetup(targetLanguage: "en-US", nativeLanguage: "ru", weeks: 4, lessonMinutes: 30))
+    let legacy = try JSONEncoder().encode(course)
+    #expect(!String(decoding: legacy, as: UTF8.self).contains("display"))
+    #expect(try JSONDecoder().decode(Course.self, from: legacy).display == nil)
+    course.display = SessionDisplay(transcriptMode: .off, showsLastReply: false)
+    #expect(try JSONDecoder().decode(Course.self, from: JSONEncoder().encode(course)).display == course.display)
+}
+
+@Test func interviewDisplayIsOptionalAndRoundTrips() throws {
+    var interview = Interview(
+        id: UUID(), createdAt: Date(timeIntervalSince1970: 0),
+        setup: InterviewSetup(title: "t", vacancy: "v", resume: "r", interviewLanguage: "en-US", nativeLanguage: "ru", durationMinutes: 30),
+        status: .draft, plan: nil, turns: [], report: nil
+    )
+    let legacy = try JSONEncoder().encode(interview)
+    #expect(!String(decoding: legacy, as: UTF8.self).contains("display"))
+    #expect(try JSONDecoder().decode(Interview.self, from: legacy).display == nil)
+    interview.display = SessionDisplay(transcriptMode: .translation, showsLastReply: false)
+    #expect(try JSONDecoder().decode(Interview.self, from: JSONEncoder().encode(interview)).display == interview.display)
+}
