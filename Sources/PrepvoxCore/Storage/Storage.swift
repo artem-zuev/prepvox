@@ -4,7 +4,7 @@ public struct Storage: Sendable {
     private let baseURL: URL
     private let remove: @Sendable (URL) throws -> Void
 
-    public init(baseURL: URL, remove: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
+    init(baseURL: URL, remove: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
         self.baseURL = baseURL
         self.remove = remove
     }
@@ -38,7 +38,7 @@ public struct Storage: Sendable {
         try encode(course).write(to: directory.appendingPathComponent("course.json"), options: .atomic)
     }
 
-    public func loadCourse(id: UUID) throws -> Course {
+    func loadCourse(id: UUID) throws -> Course {
         try JSONDecoder().decode(Course.self, from: Data(contentsOf: courseDirectory(id).appendingPathComponent("course.json")))
     }
 

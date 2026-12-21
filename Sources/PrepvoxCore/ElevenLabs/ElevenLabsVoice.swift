@@ -10,7 +10,7 @@ public struct ElevenLabsVoice: Identifiable, Hashable, Sendable {
     public let name: String
     public let traits: String
     public let persona: VoicePersona?
-    public let previews: [Preview]
+    let previews: [Preview]
 
     public func preview(for language: String) -> Preview? {
         let wanted = Self.tag(language)

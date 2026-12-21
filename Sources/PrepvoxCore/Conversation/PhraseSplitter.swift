@@ -1,15 +1,15 @@
 import Foundation
 
 
-public struct PhraseSplitter: Sendable {
+struct PhraseSplitter: Sendable {
     private let maxLength: Int
     private var buffer = ""
 
-    public init(maxLength: Int = 160) {
+    init(maxLength: Int = 160) {
         self.maxLength = maxLength
     }
 
-    public mutating func append(_ delta: String) -> [String] {
+    mutating func append(_ delta: String) -> [String] {
         buffer += delta
         var phrases: [String] = []
         while let end = sentenceEnd() {
@@ -21,7 +21,7 @@ public struct PhraseSplitter: Sendable {
         return phrases
     }
 
-    public mutating func flush() -> String? {
+    mutating func flush() -> String? {
         let rest = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
         buffer = ""
         return rest.isEmpty ? nil : rest

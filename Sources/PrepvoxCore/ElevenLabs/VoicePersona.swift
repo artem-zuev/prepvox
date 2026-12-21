@@ -5,7 +5,7 @@ public struct VoicePersona: Codable, Hashable, Sendable {
     public let gender: Gender
     public let age: Age
 
-    public init(gender: Gender, age: Age) {
+    init(gender: Gender, age: Age) {
         self.gender = gender
         self.age = age
     }

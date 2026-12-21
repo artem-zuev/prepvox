@@ -1,6 +1,6 @@
 import Foundation
 
-public enum AnthropicSSEParser {
+enum AnthropicSSEParser {
     private static let dataPrefix = "data:"
 
     private struct Payload: Decodable {
@@ -25,7 +25,7 @@ public enum AnthropicSSEParser {
         }
     }
 
-    public static func event(fromLine line: String) throws -> StreamEvent? {
+    static func event(fromLine line: String) throws -> StreamEvent? {
         guard line.hasPrefix(dataPrefix) else { return nil }
         var json = line.dropFirst(dataPrefix.count)
         if json.first == " " { json = json.dropFirst() }

@@ -4,7 +4,7 @@ public struct FluencyMetrics: Equatable, Sendable {
     public var wordsPerMinute: Double?
     public var longPauses: Int
     public var fillerCount: [String: Int]
-    public var lowConfidenceWords: [String]
+    var lowConfidenceWords: [String]
 
     private static let longPauseThreshold: TimeInterval = 2.0
     private static let lowConfidenceThreshold = 0.5

@@ -36,13 +36,13 @@ public struct TimedWord: Codable, Equatable, Sendable {
     }
 }
 
-public struct TurnTimings: Codable, Equatable, Sendable {
-    public var lastVoiceAt: TimeInterval?
-    public var finalTextAt: TimeInterval?
-    public var firstTokenAt: TimeInterval?
-    public var firstAudioAt: TimeInterval?
+struct TurnTimings: Codable, Equatable, Sendable {
+    var lastVoiceAt: TimeInterval?
+    var finalTextAt: TimeInterval?
+    var firstTokenAt: TimeInterval?
+    var firstAudioAt: TimeInterval?
 
-    public init(lastVoiceAt: TimeInterval?, finalTextAt: TimeInterval?, firstTokenAt: TimeInterval?, firstAudioAt: TimeInterval?) {
+    init(lastVoiceAt: TimeInterval?, finalTextAt: TimeInterval?, firstTokenAt: TimeInterval?, firstAudioAt: TimeInterval?) {
         self.lastVoiceAt = lastVoiceAt
         self.finalTextAt = finalTextAt
         self.firstTokenAt = firstTokenAt
@@ -60,9 +60,9 @@ public struct Turn: Codable, Equatable, Identifiable, Sendable {
     public var interrupted: Bool
     public var audioFile: String?
     public var words: [TimedWord]?
-    public var timings: TurnTimings?
+    var timings: TurnTimings?
 
-    public init(id: Int, speaker: Speaker, text: String, translation: String?, startedAt: TimeInterval, endedAt: TimeInterval, interrupted: Bool, audioFile: String?, words: [TimedWord]?, timings: TurnTimings?) {
+    init(id: Int, speaker: Speaker, text: String, translation: String?, startedAt: TimeInterval, endedAt: TimeInterval, interrupted: Bool, audioFile: String?, words: [TimedWord]?, timings: TurnTimings?) {
         self.id = id
         self.speaker = speaker
         self.text = text

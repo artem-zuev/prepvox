@@ -82,7 +82,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var inputDeviceUID: String?
     public var outputDeviceUID: String?
 
-    public init() {}
+    init() {}
 
     public init(from decoder: Decoder) throws {
         let defaults = AppSettings()

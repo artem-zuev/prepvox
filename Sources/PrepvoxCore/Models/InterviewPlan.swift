@@ -1,16 +1,16 @@
 import Foundation
 
-public enum BlockKind: String, Codable, Sendable { case theory, practice, conversation }
+enum BlockKind: String, Codable, Sendable { case theory, practice, conversation }
 
 public struct PlanBlock: Codable, Equatable, Sendable {
     public var title: String
     public var goal: String
     public var minutes: Int
-    public var sampleQuestions: [String]
-    public var kind: BlockKind?
+    var sampleQuestions: [String]
+    var kind: BlockKind?
     public var card: String?
 
-    public init(title: String, goal: String, minutes: Int, sampleQuestions: [String], kind: BlockKind? = nil, card: String? = nil) {
+    init(title: String, goal: String, minutes: Int, sampleQuestions: [String], kind: BlockKind? = nil, card: String? = nil) {
         self.title = title
         self.goal = goal
         self.minutes = minutes
@@ -29,7 +29,7 @@ public struct InterviewPlan: Codable, Equatable, Sendable {
     public var blocks: [PlanBlock]
     public var openingLine: String
 
-    public init(blocks: [PlanBlock], openingLine: String) {
+    init(blocks: [PlanBlock], openingLine: String) {
         self.blocks = blocks
         self.openingLine = openingLine
     }
@@ -41,8 +41,8 @@ public struct InterviewPlan: Codable, Equatable, Sendable {
 }
 
 extension InterviewPlan {
-    public static let jsonSchema = schema(blockProperties: [:])
-    public static let lessonSchema = schema(blockProperties: [
+    static let jsonSchema = schema(blockProperties: [:])
+    static let lessonSchema = schema(blockProperties: [
         "kind": ["type": "string", "enum": ["theory", "practice", "conversation"]],
         "card": ["type": "string"],
     ])
@@ -78,7 +78,7 @@ extension InterviewPlan {
         ]
     }
 
-    public func blockIndex(at elapsed: TimeInterval) -> Int? {
+    func blockIndex(at elapsed: TimeInterval) -> Int? {
         var end: TimeInterval = 0
         for (index, block) in blocks.enumerated() {
             end += TimeInterval(block.minutes * 60)

@@ -1,12 +1,12 @@
 import Foundation
 
-public enum TimePhase: Equatable, Sendable { case normal, wrapUp, timeUp }
+enum TimePhase: Equatable, Sendable { case normal, wrapUp, timeUp }
 
-public struct TimeNote: Equatable, Sendable {
-    public var phase: TimePhase
-    public var text: String
+struct TimeNote: Equatable, Sendable {
+    var phase: TimePhase
+    var text: String
 
-    public init(phase: TimePhase, text: String) {
+    init(phase: TimePhase, text: String) {
         self.phase = phase
         self.text = text
     }
@@ -23,7 +23,7 @@ public struct InterviewClock: Sendable {
         self.mode = mode
     }
 
-    public func note(elapsed: TimeInterval) -> TimeNote {
+    func note(elapsed: TimeInterval) -> TimeNote {
         let phase = phase(at: elapsed)
         var text = "Elapsed \(Self.format(elapsed)) of \(Self.format(duration))."
         if let index = plan.blockIndex(at: elapsed) {

@@ -11,7 +11,7 @@ public struct FeedbackItem: Codable, Equatable, Sendable {
     public var betterVersion: String
     public var explanation: String
 
-    public init(turnId: Int, quote: String, category: FeedbackCategory, issue: String, betterVersion: String, explanation: String) {
+    init(turnId: Int, quote: String, category: FeedbackCategory, issue: String, betterVersion: String, explanation: String) {
         self.turnId = turnId
         self.quote = quote
         self.category = category
@@ -34,7 +34,7 @@ public struct FeedbackReport: Codable, Equatable, Sendable {
     public var items: [FeedbackItem]
     public var focusAreas: [String]
 
-    public init(summary: String, strengths: [String], items: [FeedbackItem], focusAreas: [String]) {
+    init(summary: String, strengths: [String], items: [FeedbackItem], focusAreas: [String]) {
         self.summary = summary
         self.strengths = strengths
         self.items = items
@@ -48,8 +48,8 @@ public struct FeedbackReport: Codable, Equatable, Sendable {
 }
 
 extension FeedbackReport {
-    public static let jsonSchema = schema(categories: ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"])
-    public static let lessonSchema = schema(categories: ["grammar", "wording", "vocabulary", "fluency", "possible_pronunciation"])
+    static let jsonSchema = schema(categories: ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"])
+    static let lessonSchema = schema(categories: ["grammar", "wording", "vocabulary", "fluency", "possible_pronunciation"])
 
     private static func schema(categories: JSONValue) -> JSONValue { [
         "type": "object",

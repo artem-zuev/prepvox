@@ -35,7 +35,7 @@ public struct PlacementResult: Codable, Equatable, Sendable {
     public var summary: String
     public var skills: [SkillAssessment]
 
-    public var isSupported: Bool { level != .belowA2 }
+    var isSupported: Bool { level != .belowA2 }
 }
 
 public struct CourseModule: Codable, Equatable, Sendable {
@@ -76,14 +76,14 @@ public struct CoursePlan: Codable, Equatable, Sendable {
     }
 }
 
-public enum DifficultyStatus: String, Codable, Sendable { case new, practicing, mastered }
+enum DifficultyStatus: String, Codable, Sendable { case new, practicing, mastered }
 
-public struct Difficulty: Codable, Equatable, Sendable {
-    public var item: String
-    public var status: DifficultyStatus
-    public var lastLesson: Int
-    public var context: String
-    public var example: String
+struct Difficulty: Codable, Equatable, Sendable {
+    var item: String
+    var status: DifficultyStatus
+    var lastLesson: Int
+    var context: String
+    var example: String
 
     enum CodingKeys: String, CodingKey {
         case item, status, context, example
@@ -91,10 +91,10 @@ public struct Difficulty: Codable, Equatable, Sendable {
     }
 }
 
-public struct StudentProfile: Codable, Equatable, Sendable {
-    public var difficulties: [Difficulty] = []
-    public var masteredTopics: [String] = []
-    public var interests: [String] = []
+struct StudentProfile: Codable, Equatable, Sendable {
+    var difficulties: [Difficulty] = []
+    var masteredTopics: [String] = []
+    var interests: [String] = []
 
     enum CodingKeys: String, CodingKey {
         case difficulties, interests
@@ -116,7 +116,7 @@ public struct Course: Codable, Equatable, Identifiable, Sendable {
     public var setup: CourseSetup
     public var placement: PlacementResult?
     public var plan: CoursePlan?
-    public var profile: StudentProfile
+    var profile: StudentProfile
     public var lessons: [LessonRecord]
     public var display: SessionDisplay?
 
@@ -188,8 +188,8 @@ extension CoursePlan {
 
 public struct LessonReview: Codable, Equatable, Sendable {
     public var report: FeedbackReport
-    public var lessonSummary: String
-    public var profile: StudentProfile
+    var lessonSummary: String
+    var profile: StudentProfile
     public var upcomingLessons: [LessonOutline]
     public var planChange: String
 
@@ -202,7 +202,7 @@ public struct LessonReview: Codable, Equatable, Sendable {
 }
 
 extension PlacementResult {
-    public static let jsonSchema: JSONValue = [
+    static let jsonSchema: JSONValue = [
         "type": "object",
         "properties": [
             "level": ["type": "string", "enum": ["below_A2", "A2", "B1", "B2", "C1"]],
@@ -242,7 +242,7 @@ extension LessonOutline {
 }
 
 extension CoursePlan {
-    public static let jsonSchema: JSONValue = [
+    static let jsonSchema: JSONValue = [
         "type": "object",
         "properties": [
             "goal": ["type": "string"],
@@ -295,7 +295,7 @@ extension StudentProfile {
 }
 
 extension LessonReview {
-    public static let jsonSchema: JSONValue = [
+    static let jsonSchema: JSONValue = [
         "type": "object",
         "properties": [
             "report": FeedbackReport.lessonSchema,

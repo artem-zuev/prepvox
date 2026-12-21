@@ -9,11 +9,11 @@ public enum Prompts {
         custom.contains(where: { !$0.isWhitespace }) ? custom : defaultInterviewer
     }
 
-    public static func languageName(_ code: String) -> String {
+    static func languageName(_ code: String) -> String {
         Locale(identifier: "en").localizedString(forIdentifier: code) ?? code
     }
 
-    public static func planInstruction(setup: InterviewSetup) -> String {
+    static func planInstruction(setup: InterviewSetup) -> String {
         let language = languageName(setup.interviewLanguage)
         return """
         Prepare a plan for a \(setup.durationMinutes)-minute interview conducted in \(language).
@@ -62,9 +62,9 @@ public enum Prompts {
         """
     }
 
-    public static let feedbackSystem = "You are an expert interview coach and language teacher. You give honest, specific, encouraging feedback that helps a candidate improve before a real job interview."
+    static let feedbackSystem = "You are an expert interview coach and language teacher. You give honest, specific, encouraging feedback that helps a candidate improve before a real job interview."
 
-    public static func feedbackInstruction(interview: Interview, metrics: FluencyMetrics) -> String {
+    static func feedbackInstruction(interview: Interview, metrics: FluencyMetrics) -> String {
         let setup = interview.setup
         let native = languageName(setup.nativeLanguage)
         let language = languageName(setup.interviewLanguage)

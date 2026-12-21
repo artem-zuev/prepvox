@@ -5,7 +5,7 @@ public struct Message: Codable, Equatable, Sendable {
     public var role: Role
     public var content: String
 
-    public init(role: Role, content: String) {
+    init(role: Role, content: String) {
         self.role = role
         self.content = content
     }
@@ -45,13 +45,13 @@ public enum JSONValue: Encodable, Equatable, Sendable,
 
 public struct MessageRequest: Sendable {
     public var model: String
-    public var maxTokens: Int
+    var maxTokens: Int
     public var system: String?
-    public var messages: [Message]
+    var messages: [Message]
     public var effort: String?
-    public var jsonSchema: JSONValue?
+    var jsonSchema: JSONValue?
 
-    public init(model: String, maxTokens: Int, system: String? = nil, messages: [Message],
+    init(model: String, maxTokens: Int, system: String? = nil, messages: [Message],
                 effort: String? = nil, jsonSchema: JSONValue? = nil) {
         self.model = model
         self.maxTokens = maxTokens

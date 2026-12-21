@@ -1,7 +1,7 @@
 import Foundation
 
 public struct ConversationHistory: Sendable, Equatable {
-    public private(set) var messages: [Message]
+    private(set) var messages: [Message]
     public let mode: SessionMode
 
     public init(openingLine: String, mode: SessionMode = .interview) {
@@ -24,19 +24,19 @@ public struct ConversationHistory: Sendable, Equatable {
         mode == .interview ? "[The candidate said nothing]" : "[The student said nothing]"
     }
 
-    public func messages(withCandidate text: String, note: TimeNote) -> [Message] {
+    func messages(withCandidate text: String, note: TimeNote) -> [Message] {
         var copy = self
         copy.appendCandidate(text, note: note)
         return copy.messages
     }
 
-    public mutating func appendCandidate(_ text: String, note: TimeNote) {
+    mutating func appendCandidate(_ text: String, note: TimeNote) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let answer = trimmed.isEmpty ? silenceMarker : trimmed
         append(Message(role: .user, content: "\(answer)\n\n<time>\(note.text)</time>"))
     }
 
-    public mutating func appendInterviewer(_ text: String, interrupted: Bool) {
+    mutating func appendInterviewer(_ text: String, interrupted: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || interrupted else { return }
         let content = interrupted ? "\(trimmed) [interrupted by the candidate]" : trimmed

@@ -1,7 +1,7 @@
 import Foundation
 
 extension Prompts {
-    public static func teacherSystem(course: Course) -> String {
+    static func teacherSystem(course: Course) -> String {
         "You are an experienced \(languageName(course.setup.targetLanguage)) teacher who designs and teaches spoken one-to-one lessons for adults whose native language is \(languageName(course.setup.nativeLanguage))."
     }
 
@@ -14,7 +14,7 @@ extension Prompts {
 
     private static let spokenLine = "It is read aloud by text-to-speech: plain spoken sentences, with no markdown, emoji or placeholders such as [Name]."
 
-    public static func placementPlanInstruction(course: Course) -> String {
+    static func placementPlanInstruction(course: Course) -> String {
         let language = languageName(course.setup.targetLanguage)
         let minutes = CourseSetup.placementMinutes
         return """
@@ -44,9 +44,9 @@ extension Prompts {
         """
     }
 
-    public static let assessorSystem = "You are an experienced language examiner who rates spoken language on the CEFR scale honestly and never inflates a level."
+    static let assessorSystem = "You are an experienced language examiner who rates spoken language on the CEFR scale honestly and never inflates a level."
 
-    public static func placementAssessmentInstruction(course: Course, session: Interview) -> String {
+    static func placementAssessmentInstruction(course: Course, session: Interview) -> String {
         let native = languageName(course.setup.nativeLanguage)
         return """
         Assess the CEFR level of a native \(native) speaker from this short spoken placement conversation in \(languageName(course.setup.targetLanguage)). The questions grew harder step by step, from A2 towards C1. The student's answers were transcribed by speech recognition: ignore odd words that look like recognition errors, and judge the range and accuracy of grammar and vocabulary, fluency, and how well the student understood the questions.
@@ -61,7 +61,7 @@ extension Prompts {
         """
     }
 
-    public static func coursePlanInstruction(course: Course) -> String {
+    static func coursePlanInstruction(course: Course) -> String {
         let setup = course.setup
         let native = languageName(setup.nativeLanguage)
         let placement = course.placement.map { result in
@@ -80,7 +80,7 @@ extension Prompts {
         """
     }
 
-    public static func lessonContext(course: Course, lesson: Int) -> String {
+    static func lessonContext(course: Course, lesson: Int) -> String {
         let setup = course.setup
         let plan = course.plan
         let current = plan?.moduleIndex(forLesson: lesson)
@@ -119,7 +119,7 @@ extension Prompts {
         """
     }
 
-    public static func lessonPlanInstruction(course: Course, lesson: Int) -> String {
+    static func lessonPlanInstruction(course: Course, lesson: Int) -> String {
         let setup = course.setup
         let language = languageName(setup.targetLanguage)
         let native = languageName(setup.nativeLanguage)
@@ -163,7 +163,7 @@ extension Prompts {
         """
     }
 
-    public static func lessonReviewInstruction(course: Course, session: Interview, lesson: Int, metrics: FluencyMetrics) -> String {
+    static func lessonReviewInstruction(course: Course, session: Interview, lesson: Int, metrics: FluencyMetrics) -> String {
         let setup = course.setup
         let language = languageName(setup.targetLanguage)
         let native = languageName(setup.nativeLanguage)

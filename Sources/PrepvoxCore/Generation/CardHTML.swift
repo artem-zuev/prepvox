@@ -1,6 +1,6 @@
 import Foundation
 
-public enum CardHTML {
+enum CardHTML {
     private static let classes: Set<String> = ["rule", "example", "fix", "wrong", "right"]
 
     private static let allowedTags: Set<String> = [
@@ -13,7 +13,7 @@ public enum CardHTML {
         "form", "input", "button", "select", "textarea",
     ]
 
-    public static func sanitize(_ html: String) -> String {
+    static func sanitize(_ html: String) -> String {
         guard let document = try? XMLDocument(xmlString: html, options: [.documentTidyHTML]),
               let body = document.rootElement()?.children?.first(where: { $0.localName == "body" })
         else { return "" }
