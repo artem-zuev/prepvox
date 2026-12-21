@@ -1,0 +1,66 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove API keys, resumes, vacancies and transcripts from everything you paste here. For a vulnerability, use **Report a vulnerability** on the Security tab instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected. Include the text of any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create an interview
+        2. Start it and answer the first question
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Model provider
+      description: The one that was in use when the problem appeared
+      options:
+        - Anthropic API
+        - Claude CLI
+        - Codex CLI
+        - Ollama
+        - LM Studio or another OpenAI-compatible server
+        - Not related to a model
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+  - type: dropdown
+    id: speech
+    attributes:
+      label: Speech
+      options:
+        - Apple (on this Mac)
+        - ElevenLabs
+        - Not related to speech
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version, Mac model and commit
+      description: The output of `git rev-parse --short HEAD` in your copy of the repository
+      placeholder: macOS 26.2, MacBook Air M3, 1a2b3c4
+    validations:
+      required: true
+  - type: input
+    id: audio
+    attributes:
+      label: Microphone and headphones
+      description: Only for audio problems
