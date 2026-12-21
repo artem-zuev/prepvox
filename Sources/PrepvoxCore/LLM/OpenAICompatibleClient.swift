@@ -17,7 +17,7 @@ public struct OpenAICompatibleClient: LLMClient {
             var urlRequest = authorized(baseURL.appendingPathComponent("chat/completions"))
             urlRequest.httpMethod = "POST"
             urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            urlRequest.httpBody = try JSONEncoder().encode(Body(request))
+            urlRequest.httpBody = try JSONEncoder().encode(Body(request, isOpenAI: baseURL.host()?.lowercased() == "api.openai.com"))
             return urlRequest
         }, parse: Self.events(fromLine:))
     }
@@ -98,22 +98,26 @@ public struct OpenAICompatibleClient: LLMClient {
         var model: String
         var messages: [Message]
         var stream = true
-        var maxTokens: Int
+        var maxTokens: Int?
+        var maxCompletionTokens: Int?
         var reasoningEffort: String?
         var responseFormat: ResponseFormat?
 
-        init(_ request: MessageRequest) {
+        init(_ request: MessageRequest, isOpenAI: Bool) {
             model = request.model
             messages = (request.system.map { [Message(role: "system", content: $0)] } ?? [])
                 + request.messages.map { Message(role: $0.role.rawValue, content: $0.content) }
-            maxTokens = request.maxTokens
-            reasoningEffort = request.effort
+            maxTokens = isOpenAI ? nil : request.maxTokens
+            maxCompletionTokens = isOpenAI ? request.maxTokens : nil
+            let rejectsEffort = isOpenAI && ["gpt-3.5", "gpt-4"].contains { request.model.hasPrefix($0) }
+            reasoningEffort = rejectsEffort ? nil : request.effort
             responseFormat = request.jsonSchema.map { ResponseFormat(jsonSchema: .init(schema: $0)) }
         }
 
         enum CodingKeys: String, CodingKey {
             case model, messages, stream
             case maxTokens = "max_tokens"
+            case maxCompletionTokens = "max_completion_tokens"
             case reasoningEffort = "reasoning_effort"
             case responseFormat = "response_format"
         }

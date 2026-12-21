@@ -55,6 +55,7 @@ extension NetworkTests {
             #expect(json["model"] as? String == "openai/gpt-oss-20b")
             #expect(json["stream"] as? Bool == true)
             #expect(json["max_tokens"] as? Int == 1024)
+            #expect(json["max_completion_tokens"] == nil)
             #expect(json["reasoning_effort"] as? String == "low")
             let messages = try #require(json["messages"] as? [[String: String]])
             #expect(messages.map { $0["role"] } == ["system", "user", "assistant", "user"])
@@ -65,6 +66,18 @@ extension NetworkTests {
             #expect(schema["strict"] as? Bool == true)
             #expect(schema["name"] as? String == "response")
             #expect((schema["schema"] as? [String: Any])?["type"] as? String == "object")
+        }
+
+        @Test(arguments: [("gpt-6-luna", "low"), ("o4-mini", "low"), ("gpt-4.1", nil), ("gpt-4o-mini", nil), ("gpt-3.5-turbo", nil)])
+        func openAIGetsItsOwnTokenAndEffortFields(model: String, effort: String?) async throws {
+            let session = StubURLProtocol.session { reply(200, sse([chunk(finish: "stop")]), url: $0.url!) }
+            let client = OpenAICompatibleClient(baseURL: URL(string: "https://api.openai.com/v1")!, apiKey: "k", session: session)
+            _ = await collect(client.stream(MessageRequest(model: model, maxTokens: 10, messages: [Message(role: .user, content: "hi")], effort: "low")))
+            let body = try #require(StubURLProtocol.requests.first?.httpBody)
+            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(json["max_completion_tokens"] as? Int == 10)
+            #expect(json["max_tokens"] == nil)
+            #expect(json["reasoning_effort"] as? String == effort)
         }
 
         @Test func omitsOptionalFields() async throws {
