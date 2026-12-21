@@ -3,7 +3,7 @@ import Testing
 @testable import PrepvoxCore
 
 private func encoded(_ request: MessageRequest) throws -> [String: Any] {
-    let data = try ClaudeClient.body(for: request)
+    let data = try AnthropicClient.body(for: request)
     return try jsonObject(data)
 }
 

@@ -31,7 +31,7 @@ extension AppState {
             guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
                 throw LLMSetupError(message: String(localized: "Add your Anthropic API key in Settings → Models"))
             }
-            return ClaudeClient(apiKey: key)
+            return AnthropicClient(apiKey: key)
         case .openAICompatible:
             return try openAICompatibleClient()
         case .ollama:

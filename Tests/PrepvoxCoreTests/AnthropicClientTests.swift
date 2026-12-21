@@ -33,9 +33,9 @@ private func bodyJSON(_ request: URLRequest) throws -> [String: Any] {
 }
 
 extension NetworkTests {
-    @Suite struct ClaudeClientTests {
-        private func client(_ recorder: SleepRecorder, _ handler: @escaping StubURLProtocol.Handler) -> ClaudeClient {
-            ClaudeClient(apiKey: "sk-test", session: StubURLProtocol.session(handler: handler), sleep: { recorder.record($0) })
+    @Suite struct AnthropicClientTests {
+        private func client(_ recorder: SleepRecorder, _ handler: @escaping StubURLProtocol.Handler) -> AnthropicClient {
+            AnthropicClient(apiKey: "sk-test", session: StubURLProtocol.session(handler: handler), sleep: { recorder.record($0) })
         }
 
         @Test func sendsHeadersAndBody() async throws {
@@ -140,7 +140,7 @@ extension NetworkTests {
             let session = StubURLProtocol.session(failAfterData: URLError(.networkConnectionLost)) {
                 reply(200, body, url: $0.url!)
             }
-            let client = ClaudeClient(apiKey: "k", session: session, sleep: { _ in })
+            let client = AnthropicClient(apiKey: "k", session: session, sleep: { _ in })
             let (events, error) = await collect(client.stream(makeRequest()))
             #expect(events == [.textDelta("Hel")])
             #expect((error as? URLError)?.code == .networkConnectionLost)
@@ -158,7 +158,7 @@ extension NetworkTests {
         @Test func bodyEncodingIsStable() throws {
             let schema: JSONValue = ["type": "object", "properties": ["a": 1, "b": 2, "c": 3, "d": 4], "required": ["a"], "title": "t"]
             let request = makeRequest(schema: schema)
-            #expect(try ClaudeClient.body(for: request) == ClaudeClient.body(for: request))
+            #expect(try AnthropicClient.body(for: request) == AnthropicClient.body(for: request))
         }
     }
 }

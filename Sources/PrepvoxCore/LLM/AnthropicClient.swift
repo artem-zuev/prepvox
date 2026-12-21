@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ClaudeClient: LLMClient {
+public struct AnthropicClient: LLMClient {
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
     private let apiKey: String
@@ -20,7 +20,7 @@ public struct ClaudeClient: LLMClient {
 
     public func stream(_ request: MessageRequest) -> AsyncThrowingStream<StreamEvent, Error> {
         streamer.events({ try makeURLRequest(request) }) { line in
-            try SSEParser.event(fromLine: line).map { [$0] } ?? []
+            try AnthropicSSEParser.event(fromLine: line).map { [$0] } ?? []
         }
     }
 

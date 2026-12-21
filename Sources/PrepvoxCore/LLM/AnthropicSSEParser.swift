@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SSEParser {
+public enum AnthropicSSEParser {
     private static let dataPrefix = "data:"
 
     private struct Payload: Decodable {

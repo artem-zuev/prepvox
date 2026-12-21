@@ -59,7 +59,7 @@ public struct ClaudeCLIClient: LLMClient {
         switch object["type"] as? String {
         case "stream_event":
             guard let event = object["event"] else { return [] }
-            return try SSEParser.event(fromJSON: JSONSerialization.data(withJSONObject: event)).map { [$0] } ?? []
+            return try AnthropicSSEParser.event(fromJSON: JSONSerialization.data(withJSONObject: event)).map { [$0] } ?? []
         case "result":
             if object["is_error"] as? Bool == true { throw error(from: object) }
             guard let output = object["structured_output"], !(output is NSNull) else { return [.stop(reason: "end_turn")] }

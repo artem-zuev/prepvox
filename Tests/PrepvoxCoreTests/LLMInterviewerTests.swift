@@ -12,7 +12,7 @@ extension NetworkTests {
     @Suite struct LLMInterviewerTests {
         private func interviewer(body: String) -> LLMInterviewer {
             let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
-            let client = ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in })
+            let client = AnthropicClient(apiKey: "sk-test", session: session, sleep: { _ in })
             return LLMInterviewer(client: client, model: ModelChoice(provider: .anthropic, model: "claude-sonnet-5-5", effort: .low), system: "You are an interviewer.")
         }
 

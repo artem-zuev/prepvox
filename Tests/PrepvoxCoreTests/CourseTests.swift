@@ -248,7 +248,7 @@ extension NetworkTests {
         private func generator(_ json: String) throws -> CourseGenerator {
             let body = try anthropicStream([json])
             let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
-            return CourseGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }), model: ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .high))
+            return CourseGenerator(client: AnthropicClient(apiKey: "sk-test", session: session, sleep: { _ in }), model: ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .high))
         }
 
         @Test func lessonPlanSanitizesCardsAndDropsCardsOutsideTheory() async throws {

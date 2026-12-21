@@ -77,7 +77,7 @@ extension NetworkTests {
     @Suite struct FeedbackGeneratorTests {
         private func generator(body: String) -> FeedbackGenerator {
             let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
-            return FeedbackGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }))
+            return FeedbackGenerator(client: AnthropicClient(apiKey: "sk-test", session: session, sleep: { _ in }))
         }
 
         @Test func requestShape() async throws {

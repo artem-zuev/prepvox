@@ -74,7 +74,7 @@ extension NetworkTests {
         private func generator(text: String) throws -> PlanGenerator {
             let body = try anthropicStream([text])
             let session = StubURLProtocol.session { reply(200, body, url: $0.url!) }
-            return PlanGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }))
+            return PlanGenerator(client: AnthropicClient(apiKey: "sk-test", session: session, sleep: { _ in }))
         }
 
         @Test func planRequestShape() async throws {

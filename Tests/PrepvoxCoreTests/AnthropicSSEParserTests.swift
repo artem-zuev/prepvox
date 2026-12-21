@@ -3,19 +3,19 @@ import Testing
 
 @Test func parsesTextDelta() throws {
     let line = #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}"#
-    #expect(try SSEParser.event(fromLine: line) == .textDelta("Hello"))
+    #expect(try AnthropicSSEParser.event(fromLine: line) == .textDelta("Hello"))
 }
 
 @Test func parsesTextDeltaWithoutSpace() throws {
     let line = #"data:{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"x"}}"#
-    #expect(try SSEParser.event(fromLine: line) == .textDelta("x"))
+    #expect(try AnthropicSSEParser.event(fromLine: line) == .textDelta("x"))
 }
 
 @Test func parsesStopReason() throws {
     let end = #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":15}}"#
     let refusal = #"data: {"type":"message_delta","delta":{"stop_reason":"refusal"}}"#
-    #expect(try SSEParser.event(fromLine: end) == .stop(reason: "end_turn"))
-    #expect(try SSEParser.event(fromLine: refusal) == .stop(reason: "refusal"))
+    #expect(try AnthropicSSEParser.event(fromLine: end) == .stop(reason: "end_turn"))
+    #expect(try AnthropicSSEParser.event(fromLine: refusal) == .stop(reason: "refusal"))
 }
 
 @Test func ignoresNonContentLines() throws {
@@ -29,20 +29,20 @@ import Testing
         #"data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}"#,
     ]
     for line in lines {
-        #expect(try SSEParser.event(fromLine: line) == nil)
+        #expect(try AnthropicSSEParser.event(fromLine: line) == nil)
     }
 }
 
 @Test func throwsOnErrorEvent() {
     let line = #"data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#
-    #expect(throws: LLMError.stream("overloaded_error: Overloaded")) { try SSEParser.event(fromLine: line) }
+    #expect(throws: LLMError.stream("overloaded_error: Overloaded")) { try AnthropicSSEParser.event(fromLine: line) }
 }
 
 @Test func throwsOnInvalidJSON() {
-    #expect(throws: LLMError.decoding("data: {oops")) { try SSEParser.event(fromLine: "data: {oops") }
+    #expect(throws: LLMError.decoding("data: {oops")) { try AnthropicSSEParser.event(fromLine: "data: {oops") }
 }
 
 @Test func errorEventWithoutMessageStaysStreamError() {
     let line = #"data: {"type":"error","error":{"type":"api_error"}}"#
-    #expect(throws: LLMError.stream("api_error: ")) { try SSEParser.event(fromLine: line) }
+    #expect(throws: LLMError.stream("api_error: ")) { try AnthropicSSEParser.event(fromLine: line) }
 }
