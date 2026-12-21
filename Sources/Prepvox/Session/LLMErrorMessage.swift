@@ -38,6 +38,17 @@ enum LLMErrorMessage {
     }
 }
 
+extension CLICheck {
+    func problem(provider: LLMProvider) -> String? {
+        switch self {
+        case .signedIn: nil
+        case .signedOut: LLMErrorMessage.text(for: LLMError.notSignedIn(""), provider: provider)
+        case .notFound: LLMErrorMessage.text(for: LLMError.cliNotFound(""), provider: provider)
+        case .failed(let message): String(localized: "\(provider.title) does not start: \(message)")
+        }
+    }
+}
+
 extension LLMProvider {
     var title: String {
         switch self {

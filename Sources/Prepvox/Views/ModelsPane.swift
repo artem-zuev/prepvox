@@ -170,12 +170,8 @@ struct ModelsPane: View {
         } catch {
             result = .notFound
         }
-        return switch result {
-        case .signedIn(let version): .ok(String(localized: "\(version) · signed in"))
-        case .signedOut: .failed(LLMErrorMessage.text(for: LLMError.notSignedIn(""), provider: provider))
-        case .notFound: .failed(LLMErrorMessage.text(for: LLMError.cliNotFound(""), provider: provider))
-        case .failed(let message): .failed(message)
-        }
+        if case .signedIn(let version) = result { return .ok(String(localized: "\(version) · signed in")) }
+        return .failed(result.problem(provider: provider) ?? "")
     }
 }
 

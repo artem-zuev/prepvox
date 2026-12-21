@@ -32,6 +32,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     private let recognizer: RecognizerControl
     private let silenceToPrefetch: TimeInterval
     private let silenceToCommit: TimeInterval
+    private let describeError: @MainActor (Error) -> String
     private let now: @MainActor () -> TimeInterval
 
     private var finals: [String] = []
@@ -56,7 +57,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     public init(history: ConversationHistory, openingLine: String, clock: InterviewClock, llm: InterviewerLLM,
                 speech: SpeechOutput, recognizer: RecognizerControl,
                 silenceToPrefetch: TimeInterval, silenceToCommit: TimeInterval,
-                now: @escaping @MainActor () -> TimeInterval) {
+                describeError: @escaping @MainActor (Error) -> String, now: @escaping @MainActor () -> TimeInterval) {
         self.history = history
         self.openingLine = openingLine
         self.clock = clock
@@ -65,6 +66,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         self.recognizer = recognizer
         self.silenceToPrefetch = silenceToPrefetch
         self.silenceToCommit = silenceToCommit
+        self.describeError = describeError
         self.now = now
         speech.onPhraseStarted = { [weak self] in self?.phraseStarted($0) }
     }
@@ -215,8 +217,12 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     }
 
     private func streamFinished(revision expected: Int) {
-        guard expected == revision, request != nil else { return }
-        request?.streamDone = true
+        guard expected == revision, let request else { return }
+        guard !request.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            streamFailed(LLMError.incomplete, revision: expected)
+            return
+        }
+        self.request?.streamDone = true
         if committedAt != nil { finishStream() }
     }
 
@@ -228,7 +234,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         }
         if !phrases.isEmpty { speech.stop() }
         recognizer.setListening(false)
-        state = .paused(error.localizedDescription)
+        state = .paused(describeError(error))
     }
 
     private func commit() {

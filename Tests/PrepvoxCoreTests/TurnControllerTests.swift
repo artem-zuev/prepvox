@@ -58,6 +58,7 @@ private final class FakeLLM: InterviewerLLM {
             clock: InterviewClock(plan: plan, durationMinutes: minutes), llm: llm,
             speech: speech, recognizer: recognizer,
             silenceToPrefetch: 0.8, silenceToCommit: 2.0,
+            describeError: { "failure: \(($0 as? LocalizedError)?.errorDescription ?? "\($0)")" },
             now: { [unowned self] in self.time }
         )
     }
@@ -351,7 +352,7 @@ private final class FakeLLM: InterviewerLLM {
         await settle()
         failed.fail(Failure())
         await settle()
-        #expect(controller.state == .paused("Network is down"))
+        #expect(controller.state == .paused("failure: Network is down"))
         #expect(recognizer.listening == [false, true, false])
         #expect(controller.history.messages.count == 2)
         controller.retry()
@@ -645,18 +646,34 @@ private final class FakeLLM: InterviewerLLM {
         #expect(llm.calls.last?.messages.last?.content.hasPrefix("[The candidate said nothing]") == true)
     }
 
-    @Test func emptyReplyRecordsCandidateTurn() async throws {
+    @Test func emptyReplyPausesAndRetryAsksAgain() async throws {
         let (controller, call) = try await committedController()
         call.yield("  ")
         call.finish()
         await settle()
+        #expect(controller.state == .paused("failure: \(LLMError.incomplete)"))
+        #expect(controller.turns.map(\.speaker) == [.interviewer])
+        controller.retry()
+        #expect(llm.calls.count == 2)
+        #expect(llm.calls.last?.messages.last?.content.hasPrefix("I am Alex\n\n<time>") == true)
+        llm.calls.last?.yield("Nice to meet you.")
+        llm.calls.last?.finish()
+        await finishSpeech()
         #expect(controller.state == .listening)
-        #expect(controller.turns.map(\.speaker) == [.interviewer, .candidate, .interviewer])
-        #expect(controller.turns[1].text == "I am Alex")
-        #expect(controller.turns[2].text == "")
-        #expect(controller.history.messages.count == 3)
-        #expect(controller.history.messages.last?.content.hasPrefix("I am Alex\n\n<time>") == true)
-        #expect(speech.enqueued.count == 3)
+        #expect(controller.turns.map(\.text).suffix(2) == ["I am Alex", "Nice to meet you."])
+    }
+
+    @Test func emptyPrefetchedReplyIsAskedAgainOnCommit() async throws {
+        let controller = await listeningController()
+        say("I am Alex", from: 10, to: 11, controller)
+        time = 12
+        controller.tick()
+        llm.calls.last?.finish()
+        await settle()
+        #expect(controller.state == .listening)
+        controller.candidateFinished()
+        #expect(llm.calls.count == 2)
+        #expect(controller.state == .thinking)
     }
 
     @Test func commitKeepsPrefetchWhenOnlyPunctuationChanged() async throws {

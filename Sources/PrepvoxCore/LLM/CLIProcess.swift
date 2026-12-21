@@ -77,7 +77,7 @@ struct CLIProcess: Sendable {
             for try await line in lines() { output.append(line) }
             return (0, output.joined(separator: "\n"))
         } catch let failure as Failure {
-            return (failure.status, output.joined(separator: "\n"))
+            return (failure.status, output.isEmpty ? failure.message : output.joined(separator: "\n"))
         }
     }
 

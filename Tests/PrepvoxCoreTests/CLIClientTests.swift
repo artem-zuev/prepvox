@@ -245,6 +245,12 @@ private let claudeStreamSample = [
         #expect(error as? LLMError == .stream("boom"))
     }
 
+    @Test func checkExplainsWhyTheCLIDoesNotStart() async throws {
+        #expect(await ClaudeCLIClient(executable: try fakeCLI("echo 'bad cpu' >&2\nexit 1\n")).check() == .failed("bad cpu"))
+        #expect(await CodexCLIClient(executable: try fakeCLI("exit 7\n")).check() == .failed("exit status 7"))
+        #expect(await CodexCLIClient(executable: URL(fileURLWithPath: "/nonexistent/codex")).check() == .notFound)
+    }
+
     @Test func missingExecutableThrowsNotFound() async {
         let client = ClaudeCLIClient(executable: URL(fileURLWithPath: "/nonexistent/claude"))
         let (_, error) = await collect(client.stream(chat))

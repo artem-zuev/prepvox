@@ -39,7 +39,7 @@ extension NetworkTests {
             #expect((json["output_config"] as? [String: Any])?["effort"] as? String == "low")
             #expect((json["thinking"] as? [String: Any])?["type"] as? String == "between_tools")
             #expect(json["stream"] as? Bool == true)
-            #expect(json["max_tokens"] as? Int == 1024)
+            #expect(json["max_tokens"] as? Int == 8192)
             #expect(json["system"] as? String == "You are an interviewer.")
             let messages = try #require(json["messages"] as? [[String: Any]])
             #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "user"])
@@ -51,6 +51,13 @@ extension NetworkTests {
             var chunks: [String] = []
             for try await chunk in interviewer.reply(to: history) { chunks.append(chunk) }
             #expect(chunks == ["Hel", "lo"])
+        }
+
+        @Test func truncatedReplyThrows() async {
+            let interviewer = interviewer(body: sse([delta("Tell me about"), stop("max_tokens")]))
+            await #expect(throws: LLMError.decoding("max_tokens")) {
+                for try await _ in interviewer.reply(to: history) {}
+            }
         }
 
         @Test func refusalThrows() async {

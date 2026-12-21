@@ -183,8 +183,8 @@ final class SessionModel {
         } else {
             nil
         }
-        if case .signedOut = cliCheck {
-            abandonStart(LLMErrorMessage.text(for: LLMError.notSignedIn(""), provider: settings.liveModel.provider))
+        if let problem = cliCheck?.problem(provider: settings.liveModel.provider) {
+            abandonStart(problem)
             return
         }
         guard await Microphone.requestPermission() else {
@@ -259,6 +259,7 @@ final class SessionModel {
             recognizer: listener,
             silenceToPrefetch: settings.silenceToPrefetch,
             silenceToCommit: settings.silenceToCommit,
+            describeError: { LLMErrorMessage.text(for: $0, provider: settings.liveModel.provider) },
             now: { ProcessInfo.processInfo.systemUptime - startUptime }
         )
 

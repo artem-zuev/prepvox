@@ -43,7 +43,7 @@ struct LiveSessionView: View {
             Spacer(minLength: 0)
             VStack(spacing: 12) {
                 InterviewerAvatar(speaking: controller.displayState == .speaking, persona: model.teacherPersona)
-                Text(model.mode == .interview ? "Interviewer" : "Teacher").font(.title3.weight(.semibold))
+                Text(model.mode.interviewerTitle).font(.title3.weight(.semibold))
                 if let status {
                     HStack(spacing: 6) {
                         Circle().fill(status.color).frame(width: 8, height: 8)
@@ -122,7 +122,7 @@ struct LiveSessionView: View {
     private var banners: some View {
         VStack(spacing: 8) {
             if case .paused(let message) = controller.state {
-                Banner(text: String(localized: "Connection problem: \(message)"), retry: controller.retry)
+                Banner(text: message, retry: controller.retry)
             }
             if let warning = model.voiceFallbackWarning { Banner(text: warning) }
             if let warning = model.recognitionFallbackWarning { Banner(text: warning) }
@@ -304,7 +304,7 @@ private struct TranscriptView: View {
     private func caption(for speaker: Speaker, at time: TimeInterval) -> some View {
         Group {
             switch speaker {
-            case .interviewer: Text("\(model.mode == .interview ? String(localized: "Interviewer") : String(localized: "Teacher")) · \(clockText(Int(time)))").foregroundStyle(.secondary)
+            case .interviewer: Text(verbatim: "\(model.mode.interviewerTitle) · \(clockText(Int(time)))").foregroundStyle(.secondary)
             case .candidate: Text("You · \(clockText(Int(time)))").foregroundStyle(.blue)
             }
         }
