@@ -21,7 +21,7 @@ private struct Sample: Decodable, Equatable {
 private let request = MessageRequest(model: "m", maxTokens: 10, messages: [Message(role: .user, content: "hi")])
 
 @Test func decodeJoinsDeltas() async throws {
-    let client = ScriptedClient(events: [.textDelta(#"{"a":"#), .textDelta("1}"), .stop(reason: "end_turn")])
+    let client = ScriptedClient(events: [.textDelta(#"{"a":"#), .textDelta("1}"), .stop(.finished)])
     let value: Sample = try await client.decode(request)
     #expect(value == Sample(a: 1))
 }
@@ -32,16 +32,16 @@ private let request = MessageRequest(model: "m", maxTokens: 10, messages: [Messa
 }
 
 @Test func decodeThrowsOnMaxTokens() async {
-    let client = ScriptedClient(events: [.textDelta(#"{"a":"#), .stop(reason: "max_tokens")])
-    await #expect(throws: LLMError.decoding("max_tokens")) { let _: Sample = try await client.decode(request) }
+    let client = ScriptedClient(events: [.textDelta(#"{"a":"#), .stop(.truncated)])
+    await #expect(throws: LLMError.truncated) { let _: Sample = try await client.decode(request) }
 }
 
 @Test func decodeThrowsRefusal() async {
-    let client = ScriptedClient(events: [.stop(reason: "refusal")])
+    let client = ScriptedClient(events: [.stop(.refused)])
     await #expect(throws: LLMError.refusal) { let _: Sample = try await client.decode(request) }
 }
 
 @Test func decodeThrowsDecodingWithText() async {
-    let client = ScriptedClient(events: [.textDelta("oops"), .stop(reason: "end_turn")])
+    let client = ScriptedClient(events: [.textDelta("oops"), .stop(.finished)])
     await #expect(throws: LLMError.decoding("oops")) { let _: Sample = try await client.decode(request) }
 }

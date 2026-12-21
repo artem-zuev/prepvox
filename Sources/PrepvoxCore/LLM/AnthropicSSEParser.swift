@@ -49,11 +49,19 @@ public enum AnthropicSSEParser {
             return .textDelta(text)
         case "message_delta":
             guard let reason = payload.delta?.stopReason else { return nil }
-            return .stop(reason: reason)
+            return .stop(stopReason(reason))
         case "error":
             throw LLMError.stream("\(payload.error?.type ?? "error"): \(payload.error?.message ?? "")")
         default:
             return nil
+        }
+    }
+
+    private static func stopReason(_ reason: String) -> StopReason {
+        switch reason {
+        case "refusal": .refused
+        case "max_tokens": .truncated
+        default: .finished
         }
     }
 }

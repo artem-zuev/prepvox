@@ -62,9 +62,9 @@ public struct ClaudeCLIClient: LLMClient {
             return try AnthropicSSEParser.event(fromJSON: JSONSerialization.data(withJSONObject: event)).map { [$0] } ?? []
         case "result":
             if object["is_error"] as? Bool == true { throw error(from: object) }
-            guard let output = object["structured_output"], !(output is NSNull) else { return [.stop(reason: "end_turn")] }
+            guard let output = object["structured_output"], !(output is NSNull) else { return [.stop(.finished)] }
             let json = try JSONSerialization.data(withJSONObject: output, options: [.sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed])
-            return [.textDelta(String(decoding: json, as: UTF8.self)), .stop(reason: "end_turn")]
+            return [.textDelta(String(decoding: json, as: UTF8.self)), .stop(.finished)]
         default:
             return []
         }

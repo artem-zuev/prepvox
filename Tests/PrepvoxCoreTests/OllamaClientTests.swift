@@ -62,13 +62,13 @@ extension NetworkTests {
             let client = client { reply(200, body, url: $0.url!) }
             let (events, error) = await collect(client.stream(request(effort: "low")))
             #expect(error == nil)
-            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn")])
+            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(.finished)])
         }
 
         @Test func lengthDoneReasonIsMaxTokens() async {
             let client = client { reply(200, line(content: "{") + line(done: true, reason: "length"), url: $0.url!) }
             let (events, _) = await collect(client.stream(request(effort: "low")))
-            #expect(events == [.textDelta("{"), .stop(reason: "max_tokens")])
+            #expect(events == [.textDelta("{"), .stop(.truncated)])
         }
 
         @Test func errorLineThrows() async {

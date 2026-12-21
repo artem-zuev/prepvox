@@ -40,7 +40,7 @@ public struct OllamaClient: LLMClient {
         if let error = chunk.error { throw LLMError.stream(error) }
         var events: [StreamEvent] = []
         if let content = chunk.message?.content, !content.isEmpty { events.append(.textDelta(content)) }
-        if chunk.done == true { events.append(.stop(reason: chunk.doneReason == "length" ? "max_tokens" : "end_turn")) }
+        if chunk.done == true { events.append(.stop(chunk.doneReason == "length" ? .truncated : .finished)) }
         return events
     }
 

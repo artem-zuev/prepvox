@@ -82,7 +82,7 @@ final class CodexEventParser: @unchecked Sendable {
             if event == "item.completed", type == "agent_message" { lastMessage = item?["text"] as? String ?? "" }
             return []
         case "turn.completed":
-            return [.textDelta(lastMessage), .stop(reason: "end_turn")]
+            return [.textDelta(lastMessage), .stop(.finished)]
         case "turn.failed":
             let message = (object["error"] as? [String: Any])?["message"] as? String ?? "Codex turn failed"
             throw Self.error(message)

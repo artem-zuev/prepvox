@@ -101,7 +101,7 @@ extension NetworkTests {
             let client = client(SleepRecorder()) { reply(200, helloStream, url: $0.url!) }
             let (events, error) = await collect(client.stream(makeRequest()))
             #expect(error == nil)
-            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn")])
+            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(.finished)])
             let request = try #require(StubURLProtocol.requests.first)
             let json = try bodyJSON(request)
             #expect(json["stream"] as? Bool == true)
@@ -117,7 +117,7 @@ extension NetworkTests {
             }
             let (events, error) = await collect(client.stream(makeRequest()))
             #expect(error == nil)
-            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn")])
+            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(.finished)])
             #expect(StubURLProtocol.requests.count == 2)
             #expect(recorder.durations == [.seconds(1)])
         }

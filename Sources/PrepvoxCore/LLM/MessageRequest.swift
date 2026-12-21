@@ -50,16 +50,14 @@ public struct MessageRequest: Sendable {
     public var messages: [Message]
     public var effort: String?
     public var jsonSchema: JSONValue?
-    public var thinkingBetweenTools: Bool
 
     public init(model: String, maxTokens: Int, system: String? = nil, messages: [Message],
-                effort: String? = nil, jsonSchema: JSONValue? = nil, thinkingBetweenTools: Bool = false) {
+                effort: String? = nil, jsonSchema: JSONValue? = nil) {
         self.model = model
         self.maxTokens = maxTokens
         self.system = system
         self.messages = messages
         self.effort = effort
         self.jsonSchema = jsonSchema
-        self.thinkingBetweenTools = thinkingBetweenTools
     }
 }

@@ -85,12 +85,12 @@ private let claudeStreamSample = [
 
     @Test func parsesStreamJSON() throws {
         let events = try claudeStreamSample.flatMap(ClaudeCLIClient.events(fromLine:))
-        #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn"), .stop(reason: "end_turn")])
+        #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(.finished), .stop(.finished)])
     }
 
     @Test func parsesStructuredOutput() throws {
         let line = #"{"type":"result","subtype":"success","is_error":false,"result":"{…}","structured_output":{"b":[1],"a":"x/y"}}"#
-        #expect(try ClaudeCLIClient.events(fromLine: line) == [.textDelta(#"{"a":"x/y","b":[1]}"#), .stop(reason: "end_turn")])
+        #expect(try ClaudeCLIClient.events(fromLine: line) == [.textDelta(#"{"a":"x/y","b":[1]}"#), .stop(.finished)])
     }
 
     @Test func mapsResultErrors() {
@@ -132,7 +132,7 @@ private let claudeStreamSample = [
             #"{"type":"turn.completed","usage":{"input_tokens":1}}"#,
         ]
         let events = try lines.flatMap(parser.events(fromLine:))
-        #expect(events == [.textDelta(#"{"a":1}"#), .stop(reason: "end_turn")])
+        #expect(events == [.textDelta(#"{"a":1}"#), .stop(.finished)])
     }
 
     @Test(arguments: ["command_execution", "file_change", "mcp_tool_call", "web_search", "something_new"])
@@ -166,7 +166,7 @@ private let claudeStreamSample = [
         let client = ClaudeCLIClient(executable: try fakeCLI(script))
         let (events, error) = await collect(client.stream(chat))
         #expect(error == nil)
-        #expect(events.prefix(3) == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn")])
+        #expect(events.prefix(3) == [.textDelta("Hel"), .textDelta("lo"), .stop(.finished)])
         #expect(try String(contentsOf: inputFile, encoding: .utf8) == CLITranscript.prompt(for: chat.messages))
     }
 

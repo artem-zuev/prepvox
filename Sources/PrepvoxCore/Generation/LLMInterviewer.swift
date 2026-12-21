@@ -14,7 +14,7 @@ public struct LLMInterviewer: InterviewerLLM {
     public func reply(to history: [Message]) -> AsyncThrowingStream<String, Error> {
         let request = MessageRequest(
             model: model.model, maxTokens: 8192, system: system, messages: history,
-            effort: model.effort.rawValue, thinkingBetweenTools: true
+            effort: model.effort.rawValue
         )
         let events = client.stream(request)
         return AsyncThrowingStream { continuation in
@@ -25,8 +25,7 @@ public struct LLMInterviewer: InterviewerLLM {
                         case .textDelta(let text):
                             continuation.yield(text)
                         case .stop(let reason):
-                            if reason == "refusal" { throw LLMError.refusal }
-                            if reason == "max_tokens" { throw LLMError.decoding("max_tokens") }
+                            try reason.requireFinished()
                             continuation.finish()
                             return
                         }

@@ -14,8 +14,8 @@ import Testing
 @Test func parsesStopReason() throws {
     let end = #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":15}}"#
     let refusal = #"data: {"type":"message_delta","delta":{"stop_reason":"refusal"}}"#
-    #expect(try AnthropicSSEParser.event(fromLine: end) == .stop(reason: "end_turn"))
-    #expect(try AnthropicSSEParser.event(fromLine: refusal) == .stop(reason: "refusal"))
+    #expect(try AnthropicSSEParser.event(fromLine: end) == .stop(.finished))
+    #expect(try AnthropicSSEParser.event(fromLine: refusal) == .stop(.refused))
 }
 
 @Test func ignoresNonContentLines() throws {

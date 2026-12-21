@@ -81,20 +81,20 @@ extension NetworkTests {
             let client = client { reply(200, body, url: $0.url!) }
             let (events, error) = await collect(client.stream(request))
             #expect(error == nil)
-            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(reason: "end_turn")])
+            #expect(events == [.textDelta("Hel"), .textDelta("lo"), .stop(.finished)])
         }
 
         @Test func contentAndFinishInOneChunk() async {
             let client = client { reply(200, sse([chunk(content: "Hi", finish: "stop")]), url: $0.url!) }
             let (events, _) = await collect(client.stream(request))
-            #expect(events == [.textDelta("Hi"), .stop(reason: "end_turn")])
+            #expect(events == [.textDelta("Hi"), .stop(.finished)])
         }
 
         @Test func lengthFinishIsAnError() async {
             let client = client { reply(200, sse([chunk(content: #"{"a":"#), chunk(finish: "length")]), url: $0.url!) }
             let (events, _) = await collect(client.stream(request))
-            #expect(events.last == .stop(reason: "max_tokens"))
-            await #expect(throws: LLMError.decoding("max_tokens")) {
+            #expect(events.last == .stop(.truncated))
+            await #expect(throws: LLMError.truncated) {
                 let _: [String: String] = try await client.decode(request)
             }
         }
@@ -114,7 +114,7 @@ extension NetworkTests {
             }
             let (events, error) = await collect(client.stream(request))
             #expect(error == nil)
-            #expect(events == [.textDelta("Hi"), .stop(reason: "end_turn")])
+            #expect(events == [.textDelta("Hi"), .stop(.finished)])
             #expect(StubURLProtocol.requests.count == 2)
         }
 

@@ -57,17 +57,16 @@ public struct OpenAICompatibleClient: LLMClient {
         var events: [StreamEvent] = []
         for choice in chunk.choices ?? [] {
             if let content = choice.delta?.content, !content.isEmpty { events.append(.textDelta(content)) }
-            if let finish = choice.finishReason { events.append(.stop(reason: stopReason(finish))) }
+            if let finish = choice.finishReason { events.append(.stop(stopReason(finish))) }
         }
         return events
     }
 
-    private static func stopReason(_ finish: String) -> String {
+    private static func stopReason(_ finish: String) -> StopReason {
         switch finish {
-        case "stop": "end_turn"
-        case "length": "max_tokens"
-        case "content_filter": "refusal"
-        default: finish
+        case "length": .truncated
+        case "content_filter": .refused
+        default: .finished
         }
     }
 

@@ -9,7 +9,7 @@ enum LLMErrorMessage {
         case .http(401, _): String(localized: "\(name) rejected the API key")
         case .http(let status, let body): apiErrorMessage(name: name, status: status, body: body)
         case .refusal: String(localized: "The model declined this request")
-        case .decoding("max_tokens"): String(localized: "The model's answer hit the length limit")
+        case .truncated: String(localized: "The model's answer hit the length limit")
         case .decoding: String(localized: "Unexpected response from the model")
         case .stream(let message): String(localized: "\(name) error: \(message)")
         case .incomplete: String(localized: "\(name) stopped before finishing the answer")

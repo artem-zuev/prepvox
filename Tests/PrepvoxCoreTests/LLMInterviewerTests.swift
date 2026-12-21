@@ -40,7 +40,7 @@ extension NetworkTests {
 
         @Test func truncatedReplyThrows() async throws {
             let interviewer = try interviewer(body: anthropicStream(["Tell me about"], stopReason: "max_tokens"))
-            await #expect(throws: LLMError.decoding("max_tokens")) {
+            await #expect(throws: LLMError.truncated) {
                 for try await _ in interviewer.reply(to: history) {}
             }
         }
