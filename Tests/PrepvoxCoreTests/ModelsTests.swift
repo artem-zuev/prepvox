@@ -175,3 +175,22 @@ import Testing
     settings.providers.codexCLIPath = "/opt/codex"
     #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
 }
+
+@Test func interruptedCourseSessionsAreNotReviewed() {
+    func session(lesson: Int?, _ status: InterviewStatus, answer: String = "Hi") -> Interview {
+        Interview(
+            id: UUID(), createdAt: Date(timeIntervalSince1970: 0),
+            setup: InterviewSetup(title: "t", vacancy: "", resume: "", interviewLanguage: "en-US", nativeLanguage: "ru", durationMinutes: 30),
+            status: status, plan: nil,
+            turns: [Turn(id: 0, speaker: .candidate, text: answer, translation: nil, startedAt: 0, endedAt: 1, interrupted: false, audioFile: nil, words: nil, timings: nil)],
+            report: nil, course: lesson.map { CourseLink(courseId: UUID(), lesson: $0) }
+        )
+    }
+    #expect(session(lesson: nil, .interrupted).isReviewable)
+    #expect(session(lesson: nil, .finished).isReviewable)
+    #expect(session(lesson: 0, .finished).isReviewable)
+    #expect(session(lesson: 3, .finished).isReviewable)
+    #expect(!session(lesson: 0, .interrupted).isReviewable)
+    #expect(!session(lesson: 3, .interrupted).isReviewable)
+    #expect(!session(lesson: nil, .finished, answer: " \n").isReviewable)
+}

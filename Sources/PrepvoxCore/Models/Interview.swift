@@ -98,3 +98,13 @@ public struct Interview: Codable, Identifiable, Sendable {
         self.course = course
     }
 }
+
+extension Interview {
+    public var hasAnswers: Bool {
+        turns.contains { $0.speaker == .candidate && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    public var isReviewable: Bool {
+        hasAnswers && (mode == .interview || status == .finished)
+    }
+}

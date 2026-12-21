@@ -55,9 +55,7 @@ final class AppState {
 
     func generateReport(for id: UUID) {
         guard reportStatus[id] != .generating,
-              let interview = interviews.first(where: { $0.id == id }),
-              interview.turns.contains(where: { $0.speaker == .candidate && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-        else { return }
+              let interview = interviews.first(where: { $0.id == id }), interview.isReviewable else { return }
         let settings = settings
         let client: any LLMClient
         do {
@@ -152,7 +150,7 @@ struct PrepvoxApp: App {
 
     var body: some Scene {
         Window("Prepvox", id: "main") { InterviewListView().environment(appState) }
-        WindowGroup("Interview", id: "session", for: UUID.self) { $id in
+        WindowGroup("Session", id: "session", for: UUID.self) { $id in
             if let id { SessionView(interviewId: id) }
         }
         .commandsRemoved()

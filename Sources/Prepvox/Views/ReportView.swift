@@ -167,7 +167,7 @@ struct ReportView: View {
                 if transcriptShown {
                     ForEach(interview.turns) { turn in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(turn.speaker == .interviewer ? String(localized: "Interviewer") : String(localized: "You")) · \(clockText(Int(turn.startedAt)))")
+                            Text(verbatim: "\(turn.speaker == .interviewer ? interview.mode.interviewerTitle : String(localized: "You")) · \(clockText(Int(turn.startedAt)))")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Text(turn.text).textSelection(.enabled)

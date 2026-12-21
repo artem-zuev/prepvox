@@ -121,12 +121,6 @@ extension AppState {
     }
 }
 
-extension Interview {
-    var hasAnswers: Bool {
-        turns.contains { $0.speaker == .candidate && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    }
-}
-
 extension SessionMode {
     func choose<T>(interview: T, placement: T, lesson: T) -> T {
         switch self {
@@ -134,6 +128,10 @@ extension SessionMode {
         case .placement: placement
         case .lesson: lesson
         }
+    }
+
+    var interviewerTitle: String {
+        self == .interview ? String(localized: "Interviewer") : String(localized: "Teacher")
     }
 }
 

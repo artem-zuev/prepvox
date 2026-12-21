@@ -241,6 +241,7 @@ struct AudioPane: View {
                     } else {
                         Button("Start") { Task { await startTest() } }
                             .buttonStyle(.borderedProminent)
+                            .disabled(appState.activeSessionID != nil)
                     }
                 }
                 transcript
@@ -249,7 +250,7 @@ struct AudioPane: View {
                         model.speak(phrase, language: appState.settings.interviewLanguage, voiceId: appState.settings.elevenLabsVoiceId, outputDeviceUID: appState.settings.outputDeviceUID)
                     }
                     .fixedSize()
-                    .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(appState.activeSessionID != nil || phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 TextField("Phrase", text: $phrase)
                     .labelsHidden()
@@ -264,7 +265,7 @@ struct AudioPane: View {
                         }
                     }
                 }
-                Text("The first run may download speech models.")
+                Text(appState.activeSessionID == nil ? "The first run may download speech models." : "Tests are off during an interview.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
@@ -279,6 +280,9 @@ struct AudioPane: View {
         }
         .onChange(of: appState.settings.vadSensitivity) {
             model.updateSensitivity(appState.settings.vadSensitivity)
+        }
+        .onChange(of: appState.activeSessionID) {
+            if appState.activeSessionID != nil { Task { await model.stop() } }
         }
         .onChange(of: appState.settings.inputDeviceUID) {
             Task { await restartTest() }

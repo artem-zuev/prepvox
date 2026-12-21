@@ -75,7 +75,7 @@ struct CourseView: View {
             Label("Your level is below A2. Courses for beginners are not supported yet.", systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.orange)
         case .planning:
-            if let session = sessions.first(where: { $0.course?.lesson == 0 && $0.hasAnswers }) {
+            if let session = sessions.first(where: { $0.course?.lesson == 0 && $0.isReviewable }) {
                 resultsAction(session, generating: "Building your course plan…", results: "Build the course plan")
             }
         case .lessons:
@@ -93,7 +93,7 @@ struct CourseView: View {
                                generating: LocalizedStringKey, results: LocalizedStringKey) -> some View {
         if let session, session.status == .draft || session.status == .inProgress {
             primaryButton(start) { openWindow(id: "session", value: session.id) }
-        } else if let session, session.hasAnswers {
+        } else if let session, session.isReviewable {
             resultsAction(session, generating: generating, results: results)
         } else {
             primaryButton(start) { startSession(lesson: lesson) }
