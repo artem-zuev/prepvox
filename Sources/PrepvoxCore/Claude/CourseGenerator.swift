@@ -1,10 +1,10 @@
 import Foundation
 
 public struct CourseGenerator: Sendable {
-    private let client: ClaudeClient
-    private let model: String
+    private let client: any LLMClient
+    private let model: ModelChoice
 
-    public init(client: ClaudeClient, model: String) {
+    public init(client: any LLMClient, model: ModelChoice) {
         self.client = client
         self.model = model
     }
@@ -51,20 +51,10 @@ public struct CourseGenerator: Sendable {
 
     private func generate<T: Decodable>(system: String, instruction: String, schema: JSONValue, maxTokens: Int = 16000) async throws -> T {
         let request = MessageRequest(
-            model: model, maxTokens: maxTokens, system: system,
+            model: model.model, maxTokens: maxTokens, system: system,
             messages: [Message(role: .user, content: instruction)],
-            effort: "high", jsonSchema: schema
+            effort: model.effort.rawValue, jsonSchema: schema
         )
-        var text = ""
-        for try await event in client.stream(request) {
-            switch event {
-            case .textDelta(let delta): text += delta
-            case .stop(let reason): if reason == "refusal" { throw ClaudeError.refusal(nil) }
-            }
-        }
-        guard let value = try? JSONDecoder().decode(T.self, from: Data(text.utf8)) else {
-            throw ClaudeError.decoding(text)
-        }
-        return value
+        return try await client.decode(request)
     }
 }

@@ -258,7 +258,7 @@ extension NetworkTests {
             let session = StubURLProtocol.session { request in
                 (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
             }
-            return CourseGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }), model: "claude-opus-5-5")
+            return CourseGenerator(client: ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in }), model: ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .high))
         }
 
         @Test func lessonPlanSanitizesCardsAndDropsCardsOutsideTheory() async throws {

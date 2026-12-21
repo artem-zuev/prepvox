@@ -142,12 +142,9 @@ final class SessionModel {
             stage = .lobby
             return
         }
-        guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
-            stage = .failed(String(localized: "Add your Anthropic API key in Settings"))
-            return
-        }
+        let provider = appState.settings.backgroundModel.provider
         do {
-            let plan = try await appState.makePlan(for: interview, client: ClaudeClient(apiKey: key))
+            let plan = try await appState.makePlan(for: interview, client: appState.llmClient(for: .background))
             guard let updated = try appState.update(interview: interviewId, { $0.plan = plan }) else {
                 stage = .missing
                 return
@@ -156,7 +153,7 @@ final class SessionModel {
             stage = .lobby
         } catch {
             if Task.isCancelled { return }
-            stage = .failed(ClaudeErrorMessage.text(for: error))
+            stage = .failed(LLMErrorMessage.text(for: error, provider: provider))
         }
     }
 
@@ -172,8 +169,22 @@ final class SessionModel {
         let settings = appState.settings
         translator = await AppleTranslator(source: setup.interviewLanguage, target: setup.nativeLanguage)
         translationAvailable = translator != nil
-        guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
-            abandonStart(String(localized: "Add your Anthropic API key in Settings"))
+        let llm: any LLMClient
+        do {
+            llm = try appState.llmClient(for: .live)
+        } catch {
+            abandonStart(LLMErrorMessage.text(for: error, provider: settings.liveModel.provider))
+            return
+        }
+        let cliCheck: CLICheck? = if let cli = llm as? ClaudeCLIClient {
+            await cli.check()
+        } else if let cli = llm as? CodexCLIClient {
+            await cli.check()
+        } else {
+            nil
+        }
+        if case .signedOut = cliCheck {
+            abandonStart(LLMErrorMessage.text(for: LLMError.notSignedIn(""), provider: settings.liveModel.provider))
             return
         }
         guard await Microphone.requestPermission() else {
@@ -239,9 +250,9 @@ final class SessionModel {
             history: ConversationHistory(openingLine: plan.openingLine, mode: session.mode),
             openingLine: plan.openingLine,
             clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes, mode: session.mode),
-            llm: ClaudeInterviewer(
-                client: ClaudeClient(apiKey: key),
-                model: settings.interviewModel,
+            llm: LLMInterviewer(
+                client: llm,
+                model: settings.liveModel,
                 system: appState.systemPrompt(for: session, plan: plan)
             ),
             speech: speechOutput,

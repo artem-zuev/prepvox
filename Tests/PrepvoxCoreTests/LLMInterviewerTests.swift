@@ -21,13 +21,13 @@ private let history = [
 ]
 
 extension NetworkTests {
-    @Suite struct ClaudeInterviewerTests {
-        private func interviewer(body: String) -> ClaudeInterviewer {
+    @Suite struct LLMInterviewerTests {
+        private func interviewer(body: String) -> LLMInterviewer {
             let session = StubURLProtocol.session { request in
                 (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
             }
             let client = ClaudeClient(apiKey: "sk-test", session: session, sleep: { _ in })
-            return ClaudeInterviewer(client: client, model: "claude-sonnet-5-5", system: "You are an interviewer.")
+            return LLMInterviewer(client: client, model: ModelChoice(provider: .anthropic, model: "claude-sonnet-5-5", effort: .low), system: "You are an interviewer.")
         }
 
         @Test func interviewerRequestShape() async throws {
@@ -63,7 +63,7 @@ extension NetworkTests {
                 failure = error
             }
             #expect(chunks == ["No"])
-            guard case .refusal(nil)? = failure as? ClaudeError else {
+            guard case .refusal(nil)? = failure as? LLMError else {
                 Issue.record("expected refusal, got \(String(describing: failure))")
                 return
             }

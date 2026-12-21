@@ -1,11 +1,11 @@
 import Foundation
 
-public struct ClaudeInterviewer: InterviewerLLM {
-    private let client: ClaudeClient
-    private let model: String
+public struct LLMInterviewer: InterviewerLLM {
+    private let client: any LLMClient
+    private let model: ModelChoice
     private let system: String
 
-    public init(client: ClaudeClient, model: String, system: String) {
+    public init(client: any LLMClient, model: ModelChoice, system: String) {
         self.client = client
         self.model = model
         self.system = system
@@ -13,8 +13,8 @@ public struct ClaudeInterviewer: InterviewerLLM {
 
     public func reply(to history: [Message]) -> AsyncThrowingStream<String, Error> {
         let request = MessageRequest(
-            model: model, maxTokens: 1024, system: system, messages: history,
-            effort: "low", thinkingBetweenTools: true, stream: true
+            model: model.model, maxTokens: 1024, system: system, messages: history,
+            effort: model.effort.rawValue, thinkingBetweenTools: true
         )
         let events = client.stream(request)
         return AsyncThrowingStream { continuation in
@@ -25,7 +25,7 @@ public struct ClaudeInterviewer: InterviewerLLM {
                         case .textDelta(let text):
                             continuation.yield(text)
                         case .stop(let reason):
-                            if reason == "refusal" { throw ClaudeError.refusal(nil) }
+                            if reason == "refusal" { throw LLMError.refusal(nil) }
                             continuation.finish()
                             return
                         }

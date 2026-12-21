@@ -123,14 +123,14 @@ extension NetworkTests {
 
         @Test func refusalThrows() async throws {
             let body = try sseBody(deltas: [], stopReason: "refusal")
-            await #expect(throws: ClaudeError.refusal(nil)) {
+            await #expect(throws: LLMError.refusal(nil)) {
                 _ = try await generator(body: body).makeReport(interview: feedbackInterview, settings: AppSettings())
             }
         }
 
         @Test func badJSONThrowsDecoding() async throws {
             let body = try sseBody(deltas: ["oops"])
-            await #expect(throws: ClaudeError.decoding("oops")) {
+            await #expect(throws: LLMError.decoding("oops")) {
                 _ = try await generator(body: body).makeReport(interview: feedbackInterview, settings: AppSettings())
             }
         }

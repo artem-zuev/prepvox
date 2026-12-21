@@ -1,17 +1,5 @@
 import Foundation
 
-public enum StreamEvent: Equatable, Sendable {
-    case textDelta(String)
-    case stop(reason: String?)
-}
-
-public enum ClaudeError: Error, Equatable {
-    case http(status: Int, body: String)
-    case stream(String)
-    case refusal(String?)
-    case decoding(String)
-}
-
 public enum SSEParser {
     private static let dataPrefix = "data:"
 
@@ -41,12 +29,20 @@ public enum SSEParser {
         guard line.hasPrefix(dataPrefix) else { return nil }
         var json = line.dropFirst(dataPrefix.count)
         if json.first == " " { json = json.dropFirst() }
-        let payload: Payload
-        do {
-            payload = try JSONDecoder().decode(Payload.self, from: Data(json.utf8))
-        } catch {
-            throw ClaudeError.decoding(line)
+        guard let payload = try? JSONDecoder().decode(Payload.self, from: Data(json.utf8)) else {
+            throw LLMError.decoding(line)
         }
+        return try event(from: payload)
+    }
+
+    static func event(fromJSON data: Data) throws -> StreamEvent? {
+        guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else {
+            throw LLMError.decoding(String(decoding: data, as: UTF8.self))
+        }
+        return try event(from: payload)
+    }
+
+    private static func event(from payload: Payload) throws -> StreamEvent? {
         switch payload.type {
         case "content_block_delta":
             guard payload.delta?.type == "text_delta", let text = payload.delta?.text else { return nil }
@@ -55,7 +51,7 @@ public enum SSEParser {
             guard let reason = payload.delta?.stopReason else { return nil }
             return .stop(reason: reason)
         case "error":
-            throw ClaudeError.stream("\(payload.error?.type ?? "error"): \(payload.error?.message ?? "")")
+            throw LLMError.stream("\(payload.error?.type ?? "error"): \(payload.error?.message ?? "")")
         default:
             return nil
         }

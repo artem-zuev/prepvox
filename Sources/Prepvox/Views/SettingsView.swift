@@ -2,7 +2,7 @@ import SwiftUI
 import PrepvoxCore
 
 private enum SettingsPane: String, CaseIterable, Identifiable {
-    case language, interview, conversation, prompt, audio, claude, elevenLabs
+    case language, interview, conversation, prompt, audio, models, elevenLabs
 
     var id: String { rawValue }
 
@@ -13,7 +13,7 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
         case .conversation: "Conversation"
         case .prompt: "Prompt"
         case .audio: "Audio"
-        case .claude: "Claude"
+        case .models: "Models"
         case .elevenLabs: "ElevenLabs"
         }
     }
@@ -25,7 +25,7 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
         case .conversation: "bubble.left.and.bubble.right"
         case .prompt: "text.quote"
         case .audio: "waveform"
-        case .claude: "sparkles"
+        case .models: "sparkles"
         case .elevenLabs: "speaker.wave.3"
         }
     }
@@ -47,7 +47,7 @@ struct SettingsView: View {
                     row(.prompt)
                 }
                 Section("Services") {
-                    row(.claude)
+                    row(.models)
                     row(.elevenLabs)
                 }
             }
@@ -78,7 +78,7 @@ struct SettingsView: View {
             case .conversation: ConversationPane()
             case .prompt: PromptPane()
             case .audio: AudioPane()
-            case .claude: ClaudePane()
+            case .models: ModelsPane()
             case .elevenLabs: ElevenLabsPane()
             }
         }
@@ -225,55 +225,10 @@ private struct PromptPane: View {
             } header: {
                 Text("Interviewer prompt")
             } footer: {
-                Text("Describes how Claude conducts the interview.")
+                Text("Describes how the interviewer conducts the interview.")
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-private struct ClaudePane: View {
-    @Environment(AppState.self) private var appState
-
-    private static let models: [(id: String, name: String)] = [
-        ("claude-opus-5-5", "Claude Opus 5.5"),
-        ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
-        ("claude-haiku-5-5", "Claude Haiku 5.5")
-    ]
-
-    var body: some View {
-        @Bindable var appState = appState
-        Form {
-            Section {
-                KeyRow(title: "Anthropic API key", placeholder: "sk-ant-…", account: Keychain.anthropicAccount) {
-                    await KeyValidator().checkAnthropic($0)
-                }
-            } header: {
-                Text("API key")
-            } footer: {
-                Link("Get a key at console.anthropic.com", destination: URL(string: "https://console.anthropic.com")!)
-            }
-            Section {
-                SettingsRow("Plan & feedback", subtitle: "Builds the plan and the final report", systemImage: "doc.text.magnifyingglass") {
-                    modelPicker("Plan & feedback", selection: $appState.settings.planModel)
-                }
-                SettingsRow("Interview", subtitle: "Talks with you live — faster models feel more natural", systemImage: "waveform.and.mic") {
-                    modelPicker("Interview", selection: $appState.settings.interviewModel)
-                }
-            } header: {
-                Text("Models")
-            }
-        }
-        .formStyle(.grouped)
-    }
-
-    private func modelPicker(_ title: LocalizedStringKey, selection: Binding<String>) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(Self.models, id: \.id) { Text($0.name).tag($0.id) }
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .fixedSize()
     }
 }
 
@@ -479,7 +434,7 @@ private struct ElevenLabsPane: View {
     }
 }
 
-private struct KeyRow: View {
+struct KeyRow: View {
     let title: LocalizedStringKey
     let placeholder: LocalizedStringKey
     let account: String

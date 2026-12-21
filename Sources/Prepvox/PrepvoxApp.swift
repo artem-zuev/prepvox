@@ -58,16 +58,18 @@ final class AppState {
               let interview = interviews.first(where: { $0.id == id }),
               interview.turns.contains(where: { $0.speaker == .candidate && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         else { return }
-        guard let key = Keychain.get(Keychain.anthropicAccount), !key.isEmpty else {
-            reportStatus[id] = .failed(String(localized: "Add your Anthropic API key in Settings"))
+        let settings = settings
+        let client: any LLMClient
+        do {
+            client = try llmClient(for: .background)
+        } catch {
+            reportStatus[id] = .failed(LLMErrorMessage.text(for: error, provider: settings.backgroundModel.provider))
             return
         }
         reportStatus[id] = .generating
-        let settings = settings
         Task {
             do {
-                let client = ClaudeClient(apiKey: key)
-                let generator = CourseGenerator(client: client, model: settings.planModel)
+                let generator = CourseGenerator(client: client, model: settings.backgroundModel)
                 switch interview.mode {
                 case .interview:
                     let report = try await FeedbackGenerator(client: client).makeReport(interview: interview, settings: settings)
@@ -79,7 +81,7 @@ final class AppState {
                 }
                 reportStatus[id] = nil
             } catch {
-                reportStatus[id] = .failed(ClaudeErrorMessage.text(for: error))
+                reportStatus[id] = .failed(LLMErrorMessage.text(for: error, provider: settings.backgroundModel.provider))
             }
         }
     }

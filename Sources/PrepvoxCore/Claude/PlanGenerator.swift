@@ -1,25 +1,21 @@
 import Foundation
 
 public struct PlanGenerator: Sendable {
-    private let client: ClaudeClient
+    private let client: any LLMClient
 
-    public init(client: ClaudeClient) {
+    public init(client: any LLMClient) {
         self.client = client
     }
 
     public func makePlan(setup: InterviewSetup, settings: AppSettings) async throws -> InterviewPlan {
         let request = MessageRequest(
-            model: settings.planModel,
+            model: settings.backgroundModel.model,
             maxTokens: 16000,
             system: Prompts.interviewer(settings.interviewerPrompt),
             messages: [Message(role: .user, content: Prompts.planInstruction(setup: setup))],
-            effort: "high",
+            effort: settings.backgroundModel.effort.rawValue,
             jsonSchema: InterviewPlan.jsonSchema
         )
-        let text = try await client.send(request)
-        guard let plan = try? JSONDecoder().decode(InterviewPlan.self, from: Data(text.utf8)) else {
-            throw ClaudeError.decoding(text)
-        }
-        return plan
+        return try await client.decode(request)
     }
 }

@@ -59,8 +59,8 @@ import Testing
 @Test func settingsDefaults() {
     let settings = AppSettings()
     #expect(settings.silenceToCommit == 3.0)
-    #expect(settings.interviewModel == "claude-sonnet-5-5")
-    #expect(settings.planModel == "claude-opus-5-5")
+    #expect(settings.liveModel == ModelChoice(provider: .anthropic, model: "claude-sonnet-5-5", effort: .low))
+    #expect(settings.backgroundModel == ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .high))
     #expect(settings.transcriptMode == .both)
 }
 
@@ -145,4 +145,33 @@ import Testing
     #expect(try JSONDecoder().decode(Interview.self, from: legacy).display == nil)
     interview.display = SessionDisplay(transcriptMode: .translation, showsLastReply: false)
     #expect(try JSONDecoder().decode(Interview.self, from: JSONEncoder().encode(interview)).display == interview.display)
+}
+
+@Test func legacyModelsMigrateToAnthropicRoles() throws {
+    let json = #"{"planModel":"claude-haiku-5-5","interviewModel":"claude-opus-5-5","durationMinutes":45}"#
+    let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+    #expect(settings.backgroundModel == ModelChoice(provider: .anthropic, model: "claude-haiku-5-5", effort: .high))
+    #expect(settings.liveModel == ModelChoice(provider: .anthropic, model: "claude-opus-5-5", effort: .low))
+    #expect(settings.durationMinutes == 45)
+    let saved = String(decoding: try JSONEncoder().encode(settings), as: UTF8.self)
+    #expect(!saved.contains("planModel"))
+    #expect(try JSONDecoder().decode(AppSettings.self, from: Data(saved.utf8)) == settings)
+}
+
+@Test func unknownProviderKeepsOtherSettings() throws {
+    let json = #"{"liveModel":{"provider":"gemini","model":"x","effort":"low"},"backgroundModel":{"provider":"ollama","model":"qwen3","effort":"medium"},"durationMinutes":45,"providers":{"ollamaContextLength":4096}}"#
+    let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+    #expect(settings.liveModel == AppSettings().liveModel)
+    #expect(settings.backgroundModel == ModelChoice(provider: .ollama, model: "qwen3", effort: .medium))
+    #expect(settings.durationMinutes == 45)
+    #expect(settings.providers.ollamaContextLength == 4096)
+    #expect(settings.providers.ollamaBaseURL == "http://localhost:11434")
+}
+
+@Test func providerSettingsRoundTrip() throws {
+    var settings = AppSettings()
+    settings.liveModel = ModelChoice(provider: .claudeCLI, model: "sonnet", effort: .medium)
+    settings.providers.openAIBaseURL = "https://openrouter.ai/api/v1"
+    settings.providers.codexCLIPath = "/opt/codex"
+    #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
 }

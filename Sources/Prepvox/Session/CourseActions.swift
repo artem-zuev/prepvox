@@ -74,12 +74,12 @@ extension AppState {
         return session
     }
 
-    func makePlan(for session: Interview, client: ClaudeClient) async throws -> InterviewPlan {
+    func makePlan(for session: Interview, client: any LLMClient) async throws -> InterviewPlan {
         guard let link = session.course else {
             return try await PlanGenerator(client: client).makePlan(setup: session.setup, settings: settings)
         }
         guard let course = course(of: session) else { throw CocoaError(.fileReadNoSuchFile) }
-        let generator = CourseGenerator(client: client, model: settings.planModel)
+        let generator = CourseGenerator(client: client, model: settings.backgroundModel)
         return link.lesson == 0
             ? try await generator.placementPlan(course: course)
             : try await generator.lessonPlan(course: course, lesson: link.lesson)

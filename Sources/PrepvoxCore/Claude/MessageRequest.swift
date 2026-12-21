@@ -43,7 +43,7 @@ public enum JSONValue: Encodable, Equatable, Sendable,
     }
 }
 
-public struct MessageRequest: Encodable, Sendable {
+public struct MessageRequest: Sendable {
     public var model: String
     public var maxTokens: Int
     public var system: String?
@@ -51,11 +51,9 @@ public struct MessageRequest: Encodable, Sendable {
     public var effort: String?
     public var jsonSchema: JSONValue?
     public var thinkingBetweenTools: Bool
-    public var stream: Bool
 
     public init(model: String, maxTokens: Int, system: String? = nil, messages: [Message],
-                effort: String? = nil, jsonSchema: JSONValue? = nil,
-                thinkingBetweenTools: Bool = false, stream: Bool = false) {
+                effort: String? = nil, jsonSchema: JSONValue? = nil, thinkingBetweenTools: Bool = false) {
         self.model = model
         self.maxTokens = maxTokens
         self.system = system
@@ -63,47 +61,5 @@ public struct MessageRequest: Encodable, Sendable {
         self.effort = effort
         self.jsonSchema = jsonSchema
         self.thinkingBetweenTools = thinkingBetweenTools
-        self.stream = stream
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case model, system, messages, thinking, fallbacks, stream
-        case maxTokens = "max_tokens"
-        case outputConfig = "output_config"
-        case cacheControl = "cache_control"
-    }
-
-    private struct OutputConfig: Encodable {
-        var effort: String?
-        var format: Format?
-
-        struct Format: Encodable {
-            var type = "json_schema"
-            var schema: JSONValue
-        }
-    }
-
-    private struct TypeTag: Encodable {
-        var type: String
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(model, forKey: .model)
-        try container.encode(maxTokens, forKey: .maxTokens)
-        try container.encodeIfPresent(system, forKey: .system)
-        try container.encode(messages, forKey: .messages)
-        if effort != nil || jsonSchema != nil {
-            let config = OutputConfig(effort: effort, format: jsonSchema.map { OutputConfig.Format(schema: $0) })
-            try container.encode(config, forKey: .outputConfig)
-        }
-        if thinkingBetweenTools && model.hasPrefix("claude-sonnet-5-5") {
-            try container.encode(TypeTag(type: "between_tools"), forKey: .thinking)
-        }
-        try container.encode(TypeTag(type: "ephemeral"), forKey: .cacheControl)
-        if !model.hasPrefix("claude-haiku") {
-            try container.encode("default", forKey: .fallbacks)
-        }
-        try container.encode(stream, forKey: .stream)
     }
 }

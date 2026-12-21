@@ -35,14 +35,14 @@ import Testing
 
 @Test func throwsOnErrorEvent() {
     let line = #"data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#
-    #expect(throws: ClaudeError.stream("overloaded_error: Overloaded")) { try SSEParser.event(fromLine: line) }
+    #expect(throws: LLMError.stream("overloaded_error: Overloaded")) { try SSEParser.event(fromLine: line) }
 }
 
 @Test func throwsOnInvalidJSON() {
-    #expect(throws: ClaudeError.decoding("data: {oops")) { try SSEParser.event(fromLine: "data: {oops") }
+    #expect(throws: LLMError.decoding("data: {oops")) { try SSEParser.event(fromLine: "data: {oops") }
 }
 
 @Test func errorEventWithoutMessageStaysStreamError() {
     let line = #"data: {"type":"error","error":{"type":"api_error"}}"#
-    #expect(throws: ClaudeError.stream("api_error: ")) { try SSEParser.event(fromLine: line) }
+    #expect(throws: LLMError.stream("api_error: ")) { try SSEParser.event(fromLine: line) }
 }

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import PrepvoxCore
 
-private func encoded(_ request: MessageRequest) throws -> [String: Any] {
-    let data = try JSONEncoder().encode(request)
+private func encoded(_ request: MessageRequest, stream: Bool = false) throws -> [String: Any] {
+    let data = try ClaudeClient.body(for: request, stream: stream)
     return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
 }
 
@@ -18,10 +18,9 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
             Message(role: .user, content: "u2"),
         ],
         effort: "low",
-        thinkingBetweenTools: true,
-        stream: true
+        thinkingBetweenTools: true
     )
-    let json = try encoded(request)
+    let json = try encoded(request, stream: true)
     #expect((json["thinking"] as? [String: Any])?["type"] as? String == "between_tools")
     let outputConfig = try #require(json["output_config"] as? [String: Any])
     #expect(outputConfig["effort"] as? String == "low")

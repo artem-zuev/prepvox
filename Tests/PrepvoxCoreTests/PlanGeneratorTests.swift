@@ -70,8 +70,11 @@ private let sortedPlanJSON = #"{"blocks":[{"goal":"Warm up","minutes":5,"sample_
 private let planJSON = #"{"blocks":[{"title":"Intro","goal":"Warm up","minutes":5,"sample_questions":["Who are you?"]}],"opening_line":"Hello there"}"#
 
 private func responseBody(text: String) throws -> String {
-    let payload: [String: Any] = ["content": [["type": "text", "text": text]], "stop_reason": "end_turn"]
-    return String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self)
+    func event(_ payload: [String: Any]) throws -> String {
+        "data: " + String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self) + "\n\n"
+    }
+    return try event(["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": text]])
+        + event(["type": "message_delta", "delta": ["stop_reason": "end_turn"]])
 }
 
 extension NetworkTests {
@@ -92,7 +95,7 @@ extension NetworkTests {
             let data = try #require(request.httpBody)
             let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
             #expect(json["model"] as? String == "claude-opus-5-5")
-            #expect(json["stream"] as? Bool == false)
+            #expect(json["stream"] as? Bool == true)
             #expect(json["max_tokens"] as? Int == 16000)
             #expect(json["system"] as? String == Prompts.defaultInterviewer)
             let output = try #require(json["output_config"] as? [String: Any])
@@ -111,7 +114,7 @@ extension NetworkTests {
         }
 
         @Test func throwsDecodingOnBadJSON() async throws {
-            await #expect(throws: ClaudeError.decoding("oops")) {
+            await #expect(throws: LLMError.decoding("oops")) {
                 _ = try await generator(text: "oops").makePlan(setup: setup, settings: AppSettings())
             }
         }
