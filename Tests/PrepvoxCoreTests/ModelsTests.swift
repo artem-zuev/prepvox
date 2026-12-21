@@ -25,10 +25,10 @@ import Testing
             openingLine: "Hi!"
         )
         let turns = [
-            Turn(id: 1, speaker: .interviewer, text: "Hello", translation: "Привет", startedAt: 0, endedAt: 2, interrupted: false, audioFile: nil, words: nil, timings: nil),
+            Turn(id: 1, speaker: .interviewer, text: "Hello", translation: "Hallo", startedAt: 0, endedAt: 2, interrupted: false, audioFile: nil, words: nil, timings: nil),
             Turn(
                 id: 2, speaker: .candidate, text: "Hi", translation: nil, startedAt: 2, endedAt: 3, interrupted: true,
-                audioFile: "turn-2.wav",
+                audioFile: Storage.sessionAudioFile,
                 words: [TimedWord(text: "Hi", start: 2.0, end: 2.5, confidence: 0.9)],
                 timings: TurnTimings(lastVoiceAt: 2.5, finalTextAt: 2.75, firstTokenAt: 3.0, firstAudioAt: 3.25)
             ),
@@ -36,7 +36,7 @@ import Testing
         let original = Interview(
             id: UUID(),
             createdAt: Date(timeIntervalSince1970: 1_700_000_000),
-            setup: InterviewSetup(title: "t", vacancy: "v", resume: "r", interviewLanguage: "en-US", nativeLanguage: "ru", durationMinutes: 30),
+            setup: InterviewSetup(title: "t", vacancy: "v", resume: "r", interviewLanguage: "en-US", nativeLanguage: "de", durationMinutes: 30),
             status: .inProgress,
             plan: plan,
             turns: turns,
@@ -55,6 +55,11 @@ import Testing
         #expect(decoded.plan == original.plan)
         #expect(decoded.setup == original.setup)
         #expect(decoded.status == .inProgress)
+    }
+
+    @Test(arguments: [(["pl-PL", "uk-UA", "ru-RU"], "uk"), (["de-AT"], "de"), (["ja-JP"], "en"), ([], "en")])
+    func nativeLanguageFollowsTheSystem(preferred: [String], expected: String) {
+        #expect(AppSettings.nativeLanguage(preferred: preferred) == expected)
     }
 
     @Test func settingsDefaults() {

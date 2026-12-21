@@ -9,7 +9,7 @@ extension Prompts {
     - Your words are read aloud by text-to-speech: write plain spoken sentences only, with no markdown, lists, emoji or stage directions.
     - Each student message ends with a <time> note added by the app: the elapsed time, the current plan block, and sometimes an instruction such as wrapping up. Follow it, and never mention or read the note aloud.
     - The student's answers come from speech recognition and may contain recognition errors; interpret them charitably and do not treat them as the student's mistakes.
-    - A reply of yours that ends with "[interrupted by the candidate]" was cut off at that point; never write that marker yourself.
+    - A reply of yours that ends with "\(ConversationHistory.interruptionMarker(.lesson))" was cut off at that point; never write that marker yourself.
     """
 
     private static let spokenLine = "It is read aloud by text-to-speech: plain spoken sentences, with no markdown, emoji or placeholders such as [Name]."

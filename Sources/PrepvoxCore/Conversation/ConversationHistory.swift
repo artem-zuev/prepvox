@@ -20,6 +20,14 @@ public struct ConversationHistory: Sendable, Equatable {
         }
     }
 
+    static func interrupted(_ text: String, mode: SessionMode) -> String {
+        "\(text) \(interruptionMarker(mode))"
+    }
+
+    static func interruptionMarker(_ mode: SessionMode) -> String {
+        mode == .interview ? "[interrupted by the candidate]" : "[interrupted by the student]"
+    }
+
     private var silenceMarker: String {
         mode == .interview ? "[The candidate said nothing]" : "[The student said nothing]"
     }
@@ -39,7 +47,7 @@ public struct ConversationHistory: Sendable, Equatable {
     mutating func appendInterviewer(_ text: String, interrupted: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || interrupted else { return }
-        let content = interrupted ? "\(trimmed) [interrupted by the candidate]" : trimmed
+        let content = interrupted ? Self.interrupted(trimmed, mode: mode) : trimmed
         append(Message(role: .assistant, content: content))
     }
 

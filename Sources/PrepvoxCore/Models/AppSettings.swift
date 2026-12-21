@@ -70,7 +70,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var liveModel = ModelChoice(provider: .anthropic, model: "claude-sonnet-5-5", effort: .low)
     public var providers = ProviderSettings()
     public var interviewLanguage = "en-US"
-    public var nativeLanguage = "ru"
+    public var nativeLanguage = AppSettings.nativeLanguage(preferred: Locale.preferredLanguages)
     public var durationMinutes = 30
     public var silenceToCommit: TimeInterval = 3.0
     public var vadSensitivity = 0.5
@@ -81,6 +81,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var appLanguage = AppLanguage.system
     public var inputDeviceUID: String?
     public var outputDeviceUID: String?
+
+    public static let nativeLanguages = ["ru", "uk", "en", "de", "fr", "es"]
+
+    static func nativeLanguage(preferred: [String]) -> String {
+        preferred.compactMap { Locale(identifier: $0).language.languageCode?.identifier }.first(where: nativeLanguages.contains) ?? "en"
+    }
 
     init() {}
 

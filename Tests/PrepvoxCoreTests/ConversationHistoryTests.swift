@@ -62,6 +62,14 @@ import Testing
         #expect(history.messages.last?.content == "[The student said nothing]\n\n<time>Elapsed 1:00 of 30:00.</time>")
     }
 
+    @Test func lessonInterruptionNamesTheStudent() {
+        var history = ConversationHistory(openingLine: "Hallo!", mode: .lesson)
+        history.appendCandidate("Hi", note: note)
+        history.appendInterviewer("Also", interrupted: true)
+        #expect(history.messages.last?.content == "Also [interrupted by the student]")
+        #expect(Prompts.lessonSystem(course: makeCourse(), lesson: 1, plan: InterviewPlan(blocks: [], openingLine: "")).contains("[interrupted by the student]"))
+    }
+
     @Test func placementStart() {
         #expect(ConversationHistory(openingLine: "Hallo!", mode: .placement).messages.first?.content == "[Level check starts]")
     }

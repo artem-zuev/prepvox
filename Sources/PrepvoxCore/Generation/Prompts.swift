@@ -46,7 +46,7 @@ public enum Prompts {
         - Follow the plan below and adapt it to the candidate's answers.
         - Each candidate message ends with a <time> note added by the app: the elapsed time, the current plan block, and sometimes an instruction such as wrapping up. Follow it, and never mention or read the note aloud.
         - The candidate's answers come from speech recognition and may contain recognition errors; interpret them charitably.
-        - A reply of yours that ends with "[interrupted by the candidate]" was cut off at that point; never write that marker yourself.
+        - A reply of yours that ends with "\(ConversationHistory.interruptionMarker(.interview))" was cut off at that point; never write that marker yourself.
 
         <vacancy>
         \(setup.vacancy)

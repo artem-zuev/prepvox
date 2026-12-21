@@ -36,7 +36,7 @@ def summary(values):
 def report(interview):
     rows = samples(interview)
     lines = [f"Interviewer replies measured: {len(rows)}"]
-    for key, title in (("total", "End of answer → first audio"), ("silence", "  waiting for silence"), ("reply", "  Claude + voice after commit")):
+    for key, title in (("total", "End of answer → first audio"), ("silence", "  waiting for silence"), ("reply", "  model + voice after commit")):
         values = [row[key] for row in rows if row[key] is not None]
         lines.append(f"{title}: {summary(values)}")
     return "\n".join(lines)

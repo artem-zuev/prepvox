@@ -471,7 +471,7 @@ struct KeyRow: View {
             return
         }
         checking = true
-        show(String(localized: "Checking..."), .secondary)
+        show(String(localized: "Checking…"), .secondary)
         let result = await check(trimmed)
         checking = false
         switch result {
