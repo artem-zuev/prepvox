@@ -145,8 +145,8 @@ struct CourseView: View {
                     ForEach(Array(placement.skills.enumerated()), id: \.offset) { _, skill in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(skill.skill).font(.subheadline.weight(.semibold))
-                            Text("+ \(skill.strengths)").foregroundStyle(.green).textSelection(.enabled)
-                            Text("− \(skill.weaknesses)").foregroundStyle(.orange).textSelection(.enabled)
+                            Text(verbatim: "+ \(skill.strengths)").foregroundStyle(.green).textSelection(.enabled)
+                            Text(verbatim: "− \(skill.weaknesses)").foregroundStyle(.orange).textSelection(.enabled)
                         }
                     }
                 }
@@ -169,7 +169,7 @@ struct CourseView: View {
                             Image(systemName: index == current ? "circle.inset.filled" : "circle")
                                 .foregroundStyle(index == current ? Color.accentColor : .secondary)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(module.title) · \(module.targetLevel.title)").fontWeight(.semibold)
+                                Text(verbatim: "\(module.title) · \(module.targetLevel.title)").fontWeight(.semibold)
                                 Text(module.goal).foregroundStyle(.secondary)
                                 Text("Lessons \(range.lowerBound)–\(range.upperBound)").font(.caption).foregroundStyle(.tertiary)
                             }
@@ -180,7 +180,7 @@ struct CourseView: View {
                         Text("Next lessons").font(.subheadline.weight(.semibold))
                         ForEach(Array(plan.upcomingLessons.enumerated()), id: \.offset) { offset, lesson in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(course.nextLesson + offset). \(lesson.topic)").fontWeight(.medium)
+                                Text(verbatim: "\(course.nextLesson + offset). \(lesson.topic)").fontWeight(.medium)
                                 Text(lesson.goal).foregroundStyle(.secondary)
                                 Text("Theory \(lesson.theoryMinutes) · practice \(lesson.practiceMinutes) · conversation \(lesson.conversationMinutes) min")
                                     .font(.caption)

@@ -125,12 +125,12 @@ struct ReportView: View {
     private func itemView(_ item: FeedbackItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\u{201C}\(item.quote)\u{201D}").italic().textSelection(.enabled)
+                Text(verbatim: "\u{201C}\(item.quote)\u{201D}").italic().textSelection(.enabled)
                 Text("#\(item.turnId)").font(.caption).foregroundStyle(.secondary)
                 playButton(for: item.turnId)
             }
             Text(item.issue).textSelection(.enabled)
-            Text("Better: \(item.betterVersion)")
+            Text(verbatim: String(localized: "Better: \(item.betterVersion)"))
                 .textSelection(.enabled)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -11,5 +11,5 @@ cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 cp Resources/Avatars/*.png "$APP/Contents/Resources/"
 swift scripts/icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --sign - --entitlements Resources/Prepvox.entitlements "$APP"
+codesign --force --options runtime --sign - --entitlements Resources/Prepvox.entitlements "$APP"
 echo "$APP"
