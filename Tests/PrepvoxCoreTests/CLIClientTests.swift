@@ -9,6 +9,12 @@ private func fakeCLI(_ body: String) throws -> URL {
     return url
 }
 
+private func temporaryDirectory() throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("prepvox-test-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
 private func collect(_ stream: AsyncThrowingStream<StreamEvent, Error>) async -> ([StreamEvent], Error?) {
     var events: [StreamEvent] = []
     do {
@@ -72,16 +78,16 @@ private let claudeStreamSample = [
 
 @Suite struct ClaudeCLIClientTests {
     @Test func chatArguments() throws {
-        let arguments = try ClaudeCLIClient.arguments(for: chat)
+        let arguments = try ClaudeCLIClient.arguments(for: chat, systemPromptFile: URL(fileURLWithPath: "/tmp/system.txt"))
         #expect(arguments == ["-p", "--tools", "", "--safe-mode", "--setting-sources", "", "--strict-mcp-config",
-                              "--no-session-persistence", "--system-prompt", "You are an interviewer.",
+                              "--no-session-persistence", "--system-prompt-file", "/tmp/system.txt",
                               "--model", "claude-sonnet-5-5", "--effort", "low",
                               "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         #expect(!arguments.contains("--bare"))
     }
 
     @Test func structuredArgumentsUseJSONSchemaAndSkipEmptyModel() throws {
-        let arguments = try ClaudeCLIClient.arguments(for: structured)
+        let arguments = try ClaudeCLIClient.arguments(for: structured, systemPromptFile: URL(fileURLWithPath: "/tmp/system.txt"))
         #expect(!arguments.contains("--model"))
         #expect(Array(arguments.suffix(4)) == ["--output-format", "json", "--json-schema",
                                                #"{"properties":{"url":{"type":"string"}},"type":"object"}"#])
@@ -113,14 +119,14 @@ private let claudeStreamSample = [
 
 @Suite struct CodexCLIClientTests {
     @Test func arguments() throws {
-        let schema = URL(fileURLWithPath: "/tmp/schema.json")
-        let request = MessageRequest(model: "gpt-6.1-sol", maxTokens: 10, system: "Say \"hi\"\nthen stop / done",
+        let request = MessageRequest(model: "gpt-6.1-sol", maxTokens: 10, system: "S",
                                      messages: [Message(role: .user, content: "x")], effort: "high")
-        let arguments = try CodexCLIClient.arguments(for: request, schemaFile: schema)
+        let arguments = CodexCLIClient.arguments(for: request, instructionsFile: URL(fileURLWithPath: "/tmp/instructions.txt"),
+                                                 schemaFile: URL(fileURLWithPath: "/tmp/schema.json"))
         #expect(arguments == ["-a", "never", "exec", "--json", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config",
                               "--ignore-rules", "--skip-git-repo-check", "-C", CLIProcess.workDirectory.path,
                               "-m", "gpt-6.1-sol", "-c", #"model_reasoning_effort="high""#,
-                              "-c", #"developer_instructions="Say \"hi\"\nthen stop / done""#,
+                              "-c", #"model_instructions_file="/tmp/instructions.txt""#,
                               "--output-schema", "/tmp/schema.json", "-"])
     }
 
@@ -137,6 +143,20 @@ private let claudeStreamSample = [
         ]
         let events = try lines.flatMap(parser.events(fromLine:))
         #expect(events == [.textDelta(#"{"a":1}"#), .stop(reason: "end_turn")])
+    }
+
+    @Test(arguments: ["command_execution", "file_change", "mcp_tool_call", "web_search", "something_new"])
+    func anyToolActionFailsTheTurn(type: String) {
+        for event in ["item.started", "item.completed"] {
+            let line = #"{"type":"\#(event)","item":{"id":"item_1","type":"\#(type)"}}"#
+            #expect(throws: LLMError.stream("Codex tried to use a tool (\(type)), so its answer was discarded")) {
+                try CodexEventParser().events(fromLine: line)
+            }
+        }
+    }
+
+    @Test func reasoningIsNotAnAction() throws {
+        #expect(try CodexEventParser().events(fromLine: #"{"type":"item.completed","item":{"id":"i","type":"reasoning","text":"…"}}"#).isEmpty)
     }
 
     @Test func mapsTurnFailures() {
@@ -170,8 +190,53 @@ private let claudeStreamSample = [
         let client = CodexCLIClient(executable: try fakeCLI(script))
         let value: [String: String] = try await client.decode(structured)
         #expect(value == ["url": "u"])
-        let leftovers = try FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)
-        #expect(!leftovers.contains { $0.hasPrefix("prepvox-schema-") })
+    }
+
+    @Test func codexFilesArePrivateAndGoneWhenTheStreamEnds() async throws {
+        let report = try temporaryDirectory().appendingPathComponent("report")
+        let script = #"""
+        cat > /dev/null
+        for argument in "$@"; do
+          case "$argument" in
+            model_instructions_file=*) file=${argument#*=}; file=${file#\"}; file=${file%\"} ;;
+            /*.json) file=$argument ;;
+            *) continue ;;
+          esac
+          echo "$(stat -f %Lp "$file") $file $(cat "$file")" >> 'REPORT'
+        done
+        echo '{"type":"turn.completed"}'
+        """#.replacingOccurrences(of: "REPORT", with: report.path)
+        let (_, error) = await collect(CodexCLIClient(executable: try fakeCLI(script)).stream(structured))
+        #expect(error == nil)
+        let seen = try String(contentsOf: report, encoding: .utf8).split(separator: "\n").map { $0.split(separator: " ", maxSplits: 2).map(String.init) }
+        #expect(seen.map { $0[0] } == ["600", "600"])
+        #expect(seen.map { $0[2] } == ["S", #"{"properties":{"url":{"type":"string"}},"type":"object"}"#])
+        #expect(!seen.contains { FileManager.default.fileExists(atPath: $0[1]) })
+    }
+
+    @Test func claudeReadsTheSystemPromptFromAPrivateFile() async throws {
+        let report = try temporaryDirectory().appendingPathComponent("report")
+        let script = """
+        cat > /dev/null
+        while [ "$1" != "--system-prompt-file" ]; do shift; done
+        echo "$(stat -f %Lp "$2") $2 $(cat "$2")" > '\(report.path)'
+        """
+        let (_, error) = await collect(ClaudeCLIClient(executable: try fakeCLI(script)).stream(chat))
+        #expect(error == nil)
+        let seen = try String(contentsOf: report, encoding: .utf8).trimmingCharacters(in: .newlines).split(separator: " ", maxSplits: 2).map(String.init)
+        #expect(seen[0] == "600")
+        #expect(seen[2] == "You are an interviewer.")
+        #expect(!FileManager.default.fileExists(atPath: seen[1]))
+    }
+
+    @Test func toolActionStopsCodex() async throws {
+        let pidFile = try temporaryDirectory().appendingPathComponent("pid")
+        let script = "echo $$ > '\(pidFile.path)'\necho '{\"type\":\"item.started\",\"item\":{\"type\":\"command_execution\"}}'\nexec sleep 30\n"
+        let (events, error) = await collect(CodexCLIClient(executable: try fakeCLI(script)).stream(chat))
+        #expect(events.isEmpty)
+        #expect(error as? LLMError == .stream("Codex tried to use a tool (command_execution), so its answer was discarded"))
+        let pid = try #require(pid_t(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        #expect(await waitUntilDead(pid, seconds: 1))
     }
 
     @Test func nonZeroExitThrowsStderr() async throws {

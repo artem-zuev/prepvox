@@ -45,7 +45,12 @@ struct CLIProcess: Sendable {
     var executable: URL
     var arguments: [String]
     var input = Data()
+    var files: [URL: Data] = [:]
     var removedEnvironment: [String] = []
+
+    static func temporaryFile(_ name: String) -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("prepvox-\(UUID().uuidString)-\(name)")
+    }
 
     func events(parse: @escaping @Sendable (String) throws -> [StreamEvent]) -> AsyncThrowingStream<StreamEvent, Error> {
         let lines = lines()
@@ -94,8 +99,16 @@ struct CLIProcess: Sendable {
             }
             do {
                 try FileManager.default.createDirectory(at: Self.workDirectory, withIntermediateDirectories: true)
+                try writeFiles()
+            } catch {
+                removeFiles()
+                continuation.finish(throwing: error)
+                return
+            }
+            do {
                 try process.run()
             } catch {
+                removeFiles()
                 continuation.finish(throwing: LLMError.cliNotFound(executable.path))
                 return
             }
@@ -109,12 +122,14 @@ struct CLIProcess: Sendable {
                 do {
                     for try await line in stdout.fileHandleForReading.bytes.lines { continuation.yield(line) }
                 } catch {
+                    removeFiles()
                     continuation.finish(throwing: error)
                     return
                 }
                 var status: Int32 = 0
                 for await value in exit { status = value }
                 let errorText = await errors
+                removeFiles()
                 if status == 0 {
                     continuation.finish()
                 } else {
@@ -124,8 +139,21 @@ struct CLIProcess: Sendable {
             continuation.onTermination = { _ in
                 task.cancel()
                 running.stop()
+                removeFiles()
             }
         }
+    }
+
+    private func writeFiles() throws {
+        for (url, data) in files {
+            guard FileManager.default.createFile(atPath: url.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        }
+    }
+
+    private func removeFiles() {
+        for url in files.keys { try? FileManager.default.removeItem(at: url) }
     }
 
     private func environment() -> [String: String] {

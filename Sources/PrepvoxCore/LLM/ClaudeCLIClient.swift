@@ -10,9 +10,11 @@ public struct ClaudeCLIClient: LLMClient {
     }
 
     public func stream(_ request: MessageRequest) -> AsyncThrowingStream<StreamEvent, Error> {
+        let systemPromptFile = CLIProcess.temporaryFile("system.txt")
         do {
-            return try process(Self.arguments(for: request), input: CLITranscript.prompt(for: request.messages))
-                .events(parse: Self.events(fromLine:))
+            var process = process(try Self.arguments(for: request, systemPromptFile: systemPromptFile), input: CLITranscript.prompt(for: request.messages))
+            process.files = [systemPromptFile: Data((request.system ?? "").utf8)]
+            return process.events(parse: Self.events(fromLine:))
         } catch {
             return AsyncThrowingStream { $0.finish(throwing: error) }
         }
@@ -37,9 +39,9 @@ public struct ClaudeCLIClient: LLMClient {
         CLIProcess(executable: executable, arguments: arguments, input: Data(input.utf8), removedEnvironment: Self.removedEnvironment)
     }
 
-    static func arguments(for request: MessageRequest) throws -> [String] {
+    static func arguments(for request: MessageRequest, systemPromptFile: URL) throws -> [String] {
         var arguments = ["-p", "--tools", "", "--safe-mode", "--setting-sources", "", "--strict-mcp-config",
-                         "--no-session-persistence", "--system-prompt", request.system ?? ""]
+                         "--no-session-persistence", "--system-prompt-file", systemPromptFile.path]
         if !request.model.isEmpty { arguments += ["--model", request.model] }
         if let effort = request.effort { arguments += ["--effort", effort] }
         if let schema = request.jsonSchema {
