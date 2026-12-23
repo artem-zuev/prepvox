@@ -6,6 +6,7 @@ struct ReportView: View {
     @Environment(AppState.self) private var appState
     @State private var player = ClipPlayer()
     @State private var transcriptShown = false
+    @State private var expandedAnswers: Set<Int> = []
 
     private static let categoryOrder: [FeedbackCategory] = [.grammar, .wording, .vocabulary, .technical, .fluency, .possiblePronunciation]
 
@@ -15,11 +16,13 @@ struct ReportView: View {
                 summaryCard(report)
                 strengthsCard(report)
                 focusAreasCard(report)
+                answersCard(report)
                 fluencyCard
                 detailsCard(report)
                 transcriptCard
             }
             .onDisappear { player.stop() }
+            .onChange(of: interview.id) { expandedAnswers = [] }
         }
     }
 
@@ -66,8 +69,66 @@ struct ReportView: View {
         }
     }
 
+    @ViewBuilder
+    private func answersCard(_ report: FeedbackReport) -> some View {
+        if let answers = report.answers, !answers.isEmpty {
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Answers", systemImage: "questionmark.bubble").font(.headline)
+                    ForEach(Array(answers.enumerated()), id: \.offset) { index, answer in
+                        answerView(answer, expanded: expandedAnswers.contains(index)) {
+                            if expandedAnswers.remove(index) == nil { expandedAnswers.insert(index) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func answerView(_ answer: AnswerReview, expanded: Bool, toggle: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Button(action: toggle) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                        Text(answer.question)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .help(expanded ? "Hide the review" : "Show the review")
+                Text(answer.rating.title)
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(answer.rating.tint.opacity(0.18), in: Capsule())
+                    .foregroundStyle(answer.rating.tint)
+                Text("#\(answer.turnId)").font(.caption).foregroundStyle(.secondary)
+                playButton(for: answer.turnId)
+            }
+            if expanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(answer.analysis).textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Strong answer").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                        Text(answer.strongAnswer).textSelection(.enabled)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .padding(.leading, 20)
+            }
+        }
+    }
+
     private var fluencyCard: some View {
-        let metrics = FluencyMetrics.compute(turns: interview.turns)
+        let metrics = FluencyMetrics.compute(turns: interview.turns, language: interview.setup.interviewLanguage)
         return Card {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Fluency", systemImage: "waveform.path").font(.headline)
@@ -180,6 +241,26 @@ struct ReportView: View {
                 Button(transcriptShown ? "Hide transcript" : "Show transcript") { transcriptShown.toggle() }
                     .buttonStyle(.link)
             }
+        }
+    }
+}
+
+private extension AnswerRating {
+    var title: String {
+        switch self {
+        case .strong: String(localized: "Strong")
+        case .partial: String(localized: "Partial")
+        case .weak: String(localized: "Weak")
+        case .incorrect: String(localized: "Incorrect")
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .strong: .green
+        case .partial: .blue
+        case .weak: .orange
+        case .incorrect: .red
         }
     }
 }

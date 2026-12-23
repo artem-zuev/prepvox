@@ -16,6 +16,14 @@ public struct InterviewSetup: Codable, Equatable, Sendable {
         self.nativeLanguage = nativeLanguage
         self.durationMinutes = durationMinutes
     }
+
+    public var isInNativeLanguage: Bool {
+        Self.isSameLanguage(interviewLanguage, nativeLanguage)
+    }
+
+    public static func isSameLanguage(_ first: String, _ second: String) -> Bool {
+        Locale(identifier: first).language.languageCode == Locale(identifier: second).language.languageCode
+    }
 }
 
 public enum Speaker: String, Codable, Sendable { case interviewer, candidate }

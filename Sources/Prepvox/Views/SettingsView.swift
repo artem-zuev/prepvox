@@ -153,7 +153,9 @@ private struct InterviewPane: View {
                     .pickerStyle(.menu)
                     .fixedSize()
                 }
-                TranslationStatusRow(source: appState.settings.interviewLanguage, target: appState.settings.nativeLanguage)
+                if !InterviewSetup.isSameLanguage(appState.settings.interviewLanguage, appState.settings.nativeLanguage) {
+                    TranslationStatusRow(source: appState.settings.interviewLanguage, target: appState.settings.nativeLanguage)
+                }
             } header: {
                 Text("Languages")
             }

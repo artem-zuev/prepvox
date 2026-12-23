@@ -14,7 +14,7 @@ struct NewCourseView: View {
 
     init(settings: AppSettings, onCreate: @escaping (Course) -> Void) {
         self.onCreate = onCreate
-        _targetLanguage = State(initialValue: settings.interviewLanguage)
+        _targetLanguage = State(initialValue: LanguageOptions.course.contains(settings.interviewLanguage) ? settings.interviewLanguage : LanguageOptions.course[0])
         _nativeLanguage = State(initialValue: settings.nativeLanguage)
     }
 
@@ -28,7 +28,7 @@ struct NewCourseView: View {
                 Section {
                     SettingsRow("Language to learn", systemImage: "text.bubble") {
                         Picker("Language to learn", selection: $targetLanguage) {
-                            ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                            ForEach(LanguageOptions.course, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)

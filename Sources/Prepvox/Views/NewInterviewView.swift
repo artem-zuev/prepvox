@@ -13,6 +13,7 @@ struct NewInterviewView: View {
     @State private var nativeLanguage: String
     @State private var durationMinutes: Int
     @State private var error: String?
+    @State private var needsElevenLabs = false
 
     init(settings: AppSettings, onCreate: @escaping (Interview) -> Void) {
         self.onCreate = onCreate
@@ -22,7 +23,8 @@ struct NewInterviewView: View {
     }
 
     private var canCreate: Bool {
-        !vacancy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !needsElevenLabs
+            && !vacancy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !resume.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -50,7 +52,7 @@ struct NewInterviewView: View {
                 } footer: {
                     Text("Paste your resume as plain text.")
                 }
-                Section("Interview") {
+                Section {
                     SettingsRow("Interview language", systemImage: "text.bubble") {
                         Picker("Interview language", selection: $interviewLanguage) {
                             ForEach(LanguageOptions.interview, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
@@ -74,12 +76,23 @@ struct NewInterviewView: View {
                                 .labelsHidden()
                         }
                     }
+                } header: {
+                    Text("Interview")
+                } footer: {
+                    if needsElevenLabs {
+                        Text(UnsupportedSpeechLanguageError(locale: Locale(identifier: interviewLanguage)).localizedDescription)
+                            .foregroundStyle(.red)
+                    }
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
             }
             .formStyle(.grouped)
+            .task(id: interviewLanguage) {
+                let supported = await AppleSpeechRecognizer.supports(Locale(identifier: interviewLanguage))
+                needsElevenLabs = !supported && Keychain.get(Keychain.elevenLabsAccount) == nil
+            }
             Divider()
             HStack {
                 Spacer()

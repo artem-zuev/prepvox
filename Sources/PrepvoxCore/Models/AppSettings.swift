@@ -82,6 +82,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var inputDeviceUID: String?
     public var outputDeviceUID: String?
 
+    public static let courseLanguages = ["en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "pt-BR"]
+    public static let interviewLanguages = courseLanguages + ["ru-RU"]
     public static let nativeLanguages = ["ru", "uk", "en", "de", "fr", "es"]
 
     static func nativeLanguage(preferred: [String]) -> String {

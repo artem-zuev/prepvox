@@ -68,20 +68,31 @@ public enum Prompts {
         let setup = interview.setup
         let native = languageName(setup.nativeLanguage)
         let language = languageName(setup.interviewLanguage)
+        let inNativeLanguage = setup.isInNativeLanguage
         let planJSON = interview.plan.map(json) ?? "No plan"
         let transcript = transcript(interview.turns, interviewer: "Interviewer", candidate: "Candidate")
+        let candidate = inNativeLanguage
+            ? "The candidate is practicing a job interview in \(language), their native language."
+            : "The candidate is a native \(native) speaker practicing a job interview in \(language)."
+        let summaryTopics = inNativeLanguage
+            ? "content, structure and clarity of the answers, and fit for the vacancy"
+            : "content, structure of the answers, language, and fit for the vacancy"
+        let categories = inNativeLanguage
+            ? "wording (unclear phrasing or a poorly structured answer); technical (incorrect or shallow technical content); fluency (fillers, long pauses, restarts — use the metrics below). The candidate speaks their native language, so do not comment on grammar, vocabulary or pronunciation"
+            : "grammar; wording (unnatural or unclear phrasing); vocabulary (wrong or weak word choice, missing technical term); technical (incorrect or shallow technical content); fluency (fillers, long pauses, restarts — use the metrics below); possible_pronunciation (only for the low-confidence words listed below, and present it as a possibility, not a certainty)"
         return """
-        Review this mock interview. The candidate is a native \(native) speaker practicing a job interview in \(language). The candidate's answers were transcribed by speech recognition, so some odd words may be recognition errors rather than the candidate's mistakes.
+        Review this mock interview. \(candidate) The candidate's answers were transcribed by speech recognition, so some odd words may be recognition errors rather than the candidate's mistakes.
 
         Write feedback that helps them improve before a real interview:
-        - summary: three to five sentences on the overall performance: content, structure of the answers, language, and fit for the vacancy. Write it in \(native).
+        - summary: three to five sentences on the overall performance: \(summaryTopics). Write it in \(native).
         - strengths: two to five specific things they did well, in \(native).
-        - items: concrete issues. Each item refers to one candidate turn by its number (turn_id) and quotes a short exact fragment of that turn. Categories: grammar; wording (unnatural or unclear phrasing); vocabulary (wrong or weak word choice, missing technical term); technical (incorrect or shallow technical content); fluency (fillers, long pauses, restarts — use the metrics below); possible_pronunciation (only for the low-confidence words listed below, and present it as a possibility, not a certainty). For each item: issue (what is wrong, in \(native)), better_version (how a strong candidate would say it, in \(language)), explanation (why it matters, in \(native)).
+        - items: concrete issues. Each item refers to one candidate turn by its number (turn_id) and quotes a short exact fragment of that turn. Categories: \(categories). For each item: issue (what is wrong, in \(native)), better_version (how a strong candidate would say it, in \(language)), explanation (why it matters, in \(native)).
         - focus_areas: three to five things to practice next, most important first, in \(native).
+        - answers: a review of the answer to each substantive interviewer question, in interview order. Treat follow-up questions on the same topic as part of the main question. Skip greetings, small talk and the candidate's own questions. For each: turn_id (the number of the candidate turn with the main answer), question (the question in a few words, in \(language)), rating (strong, partial, weak or incorrect), analysis (what was right and what was missing or wrong, in \(native)), strong_answer (an example of a strong answer as the candidate would say it, in \(language)). Build strong_answer only on facts from the resume and the candidate's answers, and never invent experience the candidate did not mention; for a question that tests knowledge, give the correct answer.
 
         Do not invent problems: if an answer was good, do not force an issue. Prefer the ten to twenty most useful items.
 
-        \(metricsText(metrics))
+        \(metricsText(metrics, includesUnsureWords: !inNativeLanguage))
 
         <vacancy>
         \(setup.vacancy)
@@ -101,19 +112,19 @@ public enum Prompts {
         """
     }
 
-    static func metricsText(_ metrics: FluencyMetrics) -> String {
+    static func metricsText(_ metrics: FluencyMetrics, includesUnsureWords: Bool = true) -> String {
         let wordsPerMinute = metrics.wordsPerMinute.map { String(Int($0.rounded())) } ?? "unknown"
         let fillers = metrics.fillerCount
             .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
             .map { "\($0.key) ×\($0.value)" }
             .joined(separator: ", ")
         let unsureWords = metrics.lowConfidenceWords.joined(separator: ", ")
+        let unsureLine = includesUnsureWords ? "\n- Words the speech recognizer was unsure about: \(unsureWords.isEmpty ? "none" : unsureWords)" : ""
         return """
         Fluency metrics computed by the app:
         - Words per minute: \(wordsPerMinute)
         - Pauses longer than two seconds: \(metrics.longPauses)
-        - Filler words: \(fillers.isEmpty ? "none" : fillers)
-        - Words the speech recognizer was unsure about: \(unsureWords.isEmpty ? "none" : unsureWords)
+        - Filler words: \(fillers.isEmpty ? "none" : fillers)\(unsureLine)
         """
     }
 

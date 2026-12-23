@@ -10,6 +10,18 @@ struct SpeechRecognitionError: LocalizedError {
     }
 }
 
+struct UnsupportedSpeechLanguageError: LocalizedError {
+    let language: String
+
+    init(locale: Locale) {
+        language = Locale(identifier: "en").localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+    }
+
+    var errorDescription: String? {
+        String(localized: "Speech recognition on this Mac does not support \(language). Add an ElevenLabs API key in Settings → ElevenLabs to practice in this language.")
+    }
+}
+
 @MainActor protocol LiveRecognizer: RecognizerControl, Sendable {
     var failure: (any Error)? { get }
     func prepare() async throws
@@ -35,8 +47,7 @@ struct SpeechRecognitionError: LocalizedError {
             throw SpeechRecognitionError(String(localized: "Speech recognition access is denied. Allow it in System Settings > Privacy & Security > Speech Recognition."))
         }
         guard let supportedLocale = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
-            let name = Locale(identifier: "en").localizedString(forIdentifier: locale.identifier) ?? locale.identifier
-            throw SpeechRecognitionError(String(localized: "Speech recognition does not support \(name)"))
+            throw UnsupportedSpeechLanguageError(locale: locale)
         }
         let transcriber = Self.makeTranscriber(locale: supportedLocale)
         if await AssetInventory.status(forModules: [transcriber]) < .installed {
@@ -106,6 +117,10 @@ struct SpeechRecognitionError: LocalizedError {
             await analyzer?.cancelAndFinishNow()
         }
         await resultsTask?.value
+    }
+
+    static func supports(_ locale: Locale) async -> Bool {
+        await SpeechTranscriber.supportedLocale(equivalentTo: locale) != nil
     }
 
     private static func makeTranscriber(locale: Locale) -> SpeechTranscriber {

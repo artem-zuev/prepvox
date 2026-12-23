@@ -2,6 +2,13 @@
 
 Notable changes to Prepvox. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Interviews in Russian. They need an ElevenLabs key, because the Mac's speech recognition does not support Russian. Without a key, the new interview form explains this before an interview is created.
+- An interview in your native language has no translation, and its report leaves out grammar, vocabulary and pronunciation.
+- The report reviews your answer to each question: a rating, what was missing or wrong, and an example of a strong answer. Reports of earlier interviews stay as they were.
+- Filler words are counted in Russian answers too.
+
 ## 0.1.0
 
 The first public version.

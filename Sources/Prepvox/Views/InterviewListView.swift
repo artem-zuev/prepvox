@@ -239,7 +239,7 @@ private struct InterviewRow: View {
                 Spacer()
                 StatusBadge(status: interview.status)
             }
-            Text("\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage)) · \(interview.setup.durationMinutes) min")
+            Text("\(LanguageOptions.languages(of: interview.setup)) · \(interview.setup.durationMinutes) min")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(interview.createdAt.formatted(date: .abbreviated, time: .shortened))
@@ -275,7 +275,7 @@ private struct InterviewDetailView: View {
                 Text(interview.setup.displayTitle)
                     .font(.title.bold())
                 HStack(spacing: 14) {
-                    Chip(systemImage: "globe", tint: .blue, text: "\(LanguageOptions.name(interview.setup.interviewLanguage)) → \(LanguageOptions.name(interview.setup.nativeLanguage))")
+                    Chip(systemImage: "globe", tint: .blue, text: LanguageOptions.languages(of: interview.setup))
                     Chip(systemImage: "clock", tint: .orange, text: "\(interview.setup.durationMinutes) min")
                     StatusBadge(status: interview.status)
                 }

@@ -164,7 +164,7 @@ private struct LobbyView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.title2.bold())
-                    Text("\(LanguageOptions.name(setup.interviewLanguage)) → \(LanguageOptions.name(setup.nativeLanguage)) · \(setup.durationMinutes) min")
+                    Text("\(LanguageOptions.languages(of: setup)) · \(setup.durationMinutes) min")
                         .foregroundStyle(.secondary)
                 }
                 if let devices {
@@ -175,7 +175,9 @@ private struct LobbyView: View {
                         selectedDeviceName(settings.outputDeviceUID, in: devices.outputs)
                     }
                 }
-                TranslationStatusRow(source: setup.interviewLanguage, target: setup.nativeLanguage)
+                if !setup.isInNativeLanguage {
+                    TranslationStatusRow(source: setup.interviewLanguage, target: setup.nativeLanguage)
+                }
                 SettingsRow("Use headphones so the interviewer's voice doesn't reach your microphone.", systemImage: "headphones", tint: .orange)
                 if let error = model.lobbyError {
                     HStack {

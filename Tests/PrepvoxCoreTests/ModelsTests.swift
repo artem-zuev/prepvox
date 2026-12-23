@@ -19,6 +19,16 @@ import Testing
         #expect(report.focusAreas == ["f1", "f2"])
     }
 
+    @Test func feedbackReadsAnswersAndOldReportsWithoutThem() throws {
+        let old = #"{"summary":"s","strengths":[],"focus_areas":[],"items":[]}"#
+        #expect(try decode(FeedbackReport.self, old).answers == nil)
+        let current = #"{"summary":"s","strengths":[],"focus_areas":[],"items":[],"answers":[{"turn_id":4,"question":"q","rating":"incorrect","analysis":"a","strong_answer":"s"}]}"#
+        let answers = try decode(FeedbackReport.self, current).answers
+        #expect(answers == [AnswerReview(turnId: 4, question: "q", rating: .incorrect, analysis: "a", strongAnswer: "s")])
+        let reencoded = try JSONEncoder().encode(FeedbackReport(summary: "s", strengths: [], items: [], focusAreas: []))
+        #expect(!String(decoding: reencoded, as: UTF8.self).contains("answers"))
+    }
+
     @Test func interviewRoundTrip() throws {
         let plan = InterviewPlan(
             blocks: [PlanBlock(title: "Intro", goal: "g", minutes: 5, sampleQuestions: ["q"])],
@@ -60,6 +70,18 @@ import Testing
     @Test(arguments: [(["pl-PL", "uk-UA", "ru-RU"], "uk"), (["de-AT"], "de"), (["ja-JP"], "en"), ([], "en")])
     func nativeLanguageFollowsTheSystem(preferred: [String], expected: String) {
         #expect(AppSettings.nativeLanguage(preferred: preferred) == expected)
+    }
+
+    @Test func russianIsOfferedForInterviewsButNotForCourses() {
+        #expect(AppSettings.interviewLanguages.contains("ru-RU"))
+        #expect(!AppSettings.courseLanguages.contains { $0.hasPrefix("ru") })
+        #expect(Set(AppSettings.courseLanguages).isSubset(of: AppSettings.interviewLanguages))
+    }
+
+    @Test(arguments: [("ru-RU", "ru", true), ("en-GB", "en", true), ("en-US", "ru", false)])
+    func interviewInNativeLanguageComparesLanguageCodes(interview: String, native: String, expected: Bool) {
+        let setup = InterviewSetup(title: "", vacancy: "", resume: "", interviewLanguage: interview, nativeLanguage: native, durationMinutes: 30)
+        #expect(setup.isInNativeLanguage == expected)
     }
 
     @Test func settingsDefaults() {

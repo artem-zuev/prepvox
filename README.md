@@ -2,9 +2,9 @@
 
 Practice job interviews out loud, in the language you will be interviewed in.
 
-Prepvox is a free, open-source macOS app. You paste a vacancy and your resume, and an AI model plans an interview for that role and then conducts it by voice. You answer by speaking. When the interview ends, you get a report on grammar, wording, vocabulary, technical answers and fluency. Each remark has a better way to say it and lets you replay the moment you said it.
+Prepvox is a free, open-source macOS app. You paste a vacancy and your resume, and an AI model plans an interview for that role and then conducts it by voice. You answer by speaking. When the interview ends, you get a report on grammar, wording, vocabulary, technical answers and fluency. Each remark has a better way to say it and lets you replay the moment you said it. The report also reviews your answer to each question: a rating, what was missing or wrong, and an example of a strong answer.
 
-It is built for people preparing for an interview in a foreign language, for example a Russian speaker practicing an English interview. The live transcript can show every line in both languages.
+It is built for people preparing for an interview in a foreign language, for example a Russian speaker practicing an English interview. The live transcript can show every line in both languages. You can also practice in your native language: then the report leaves out grammar, vocabulary and pronunciation.
 
 If you want to learn the language itself, Prepvox can also run a spoken language course with a teacher who remembers what you find difficult.
 
@@ -24,7 +24,7 @@ The people and companies in these screenshots are made up.
 - A voice conversation like a video call. Your answer ends after a configurable pause, or when you press Space. The **Interrupt** button stops the interviewer; speaking over them does not.
 - A live transcript in two languages, using on-device translation.
 - A timer that makes the interviewer wrap up on time.
-- A feedback report with fluency metrics and replay of your own answers.
+- A feedback report with fluency metrics, a review of each answer with an example of a strong one, and replay of your own answers.
 
 ### Language courses
 
@@ -35,7 +35,7 @@ The people and companies in these screenshots are made up.
 
 ### Both
 
-- Seven languages and variants to practice: English (US and UK), German, French, Spanish, Italian and Brazilian Portuguese. Six native languages for translation, theory cards and feedback: Russian, Ukrainian, English, German, French and Spanish. The app's interface is in English.
+- Seven languages and variants to practice: English (US and UK), German, French, Spanish, Italian and Brazilian Portuguese. Interviews can also be in Russian, with an ElevenLabs key: the Mac's speech recognition does not support Russian. Six native languages for translation, theory cards and feedback: Russian, Ukrainian, English, German, French and Spanish. The app's interface is in English.
 - Apple's on-device speech recognition and voices by default. If you add an ElevenLabs key, Prepvox uses ElevenLabs for both. If ElevenLabs fails during a session, Prepvox switches to the Mac's voice or the Mac's recognition and tells you.
 - Microphone and output device selection, with a level meter for tuning sensitivity.
 - A choice of models: the Anthropic API, a local model in Ollama or LM Studio, any OpenAI-compatible server, or the Claude Code and Codex command-line tools you already use. Plans and reports can use one model and the live interview another.
@@ -48,7 +48,7 @@ The people and companies in these screenshots are made up.
   - [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) with a downloaded model, free and fully on your Mac;
   - an API key for OpenAI, OpenRouter or another OpenAI-compatible server;
   - an installed and signed-in [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex) CLI. See the notes under [Models](#models).
-- Optional: an [ElevenLabs API key](https://elevenlabs.io) for more natural voices and more accurate recognition of accented speech.
+- Optional: an [ElevenLabs API key](https://elevenlabs.io) for more natural voices and more accurate recognition of accented speech. Interviews in Russian need it.
 - Headphones are recommended, so the interviewer's voice doesn't reach your microphone.
 
 ## Build from source

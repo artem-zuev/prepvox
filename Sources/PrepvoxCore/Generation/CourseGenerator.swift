@@ -39,7 +39,7 @@ public struct CourseGenerator: Sendable {
     }
 
     public func reviewLesson(course: Course, session: Interview, lesson: Int) async throws -> LessonReview {
-        let metrics = FluencyMetrics.compute(turns: session.turns)
+        let metrics = FluencyMetrics.compute(turns: session.turns, language: session.setup.interviewLanguage)
         var review: LessonReview = try await generate(
             system: Prompts.teacherSystem(course: course),
             instruction: Prompts.lessonReviewInstruction(course: course, session: session, lesson: lesson, metrics: metrics),

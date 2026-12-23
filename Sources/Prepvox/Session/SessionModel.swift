@@ -169,7 +169,7 @@ final class SessionModel {
         lobbyError = nil
         microphoneDenied = false
         let settings = appState.settings
-        translator = await AppleTranslator(source: setup.interviewLanguage, target: setup.nativeLanguage)
+        translator = setup.isInNativeLanguage ? nil : await AppleTranslator(source: setup.interviewLanguage, target: setup.nativeLanguage)
         translationAvailable = translator != nil
         let llm: any LLMClient
         do {
@@ -307,7 +307,7 @@ final class SessionModel {
             }
             guard let self, self.stage == .running, let failure = recognizer.failure else { return }
             if recognizer is ElevenLabsRecognizer, recognitionFallbackWarning == nil {
-                fallBackToAppleRecognition()
+                fallBackToAppleRecognition(after: failure)
             } else {
                 recognitionError = String(localized: "Speech recognition stopped: \(failure.localizedDescription)")
             }
@@ -321,7 +321,7 @@ final class SessionModel {
         speechOutput.replace(with: AppleSpeechSynthesizer(language: language, player: player))
     }
 
-    private func fallBackToAppleRecognition() {
+    private func fallBackToAppleRecognition(after failure: any Error) {
         guard let listener, let language = interview?.setup.interviewLanguage else { return }
         recognitionFallbackWarning = String(localized: "ElevenLabs recognition is unavailable — using the Mac's speech recognition")
         let failed = listener.speech
@@ -336,6 +336,11 @@ final class SessionModel {
                 }
                 listener.replace(with: apple)
                 listen(to: events, from: apple)
+            } catch let unsupported as UnsupportedSpeechLanguageError {
+                if let self, self.stage == .running {
+                    recognitionFallbackWarning = nil
+                    recognitionError = String(localized: "ElevenLabs recognition stopped. \(unsupported.language) needs ElevenLabs: speech recognition on this Mac does not support it. \(ElevenLabsErrorMessage.text(for: failure))")
+                }
             } catch {
                 if let self, self.stage == .running {
                     recognitionError = String(localized: "Speech recognition stopped: \(error.localizedDescription)")

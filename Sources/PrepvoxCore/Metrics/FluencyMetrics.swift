@@ -8,10 +8,21 @@ public struct FluencyMetrics: Equatable, Sendable {
 
     private static let longPauseThreshold: TimeInterval = 2.0
     private static let lowConfidenceThreshold = 0.5
-    private static let singleFillers: Set<String> = ["um", "uh", "er", "erm", "ah", "basically", "actually", "like"]
-    private static let phraseFillers: Set<String> = ["you know", "sort of", "kind of", "i mean"]
+    private static let englishFillers = Fillers(
+        single: ["um", "uh", "er", "erm", "ah", "basically", "actually", "like"],
+        phrases: ["you know", "sort of", "kind of", "i mean"]
+    )
+    private static let russianFillers = Fillers(
+        single: ["э", "эм", "мм", "ну", "типа", "короче"],
+        phrases: ["как бы", "так сказать", "в общем", "это самое"]
+    )
 
-    public static func compute(turns: [Turn]) -> FluencyMetrics {
+    private struct Fillers {
+        let single: Set<String>
+        let phrases: Set<String>
+    }
+
+    public static func compute(turns: [Turn], language: String) -> FluencyMetrics {
         let candidateTurns = turns.filter { $0.speaker == .candidate }
         let timedTurns = candidateTurns.compactMap { $0.words }.filter { $0.count >= 2 }
 
@@ -35,7 +46,7 @@ public struct FluencyMetrics: Equatable, Sendable {
         return FluencyMetrics(
             wordsPerMinute: wordsPerMinute,
             longPauses: longPauses,
-            fillerCount: countFillers(in: candidateTurns.map(\.text)),
+            fillerCount: countFillers(in: candidateTurns.map(\.text), fillers: fillers(for: language)),
             lowConfidenceWords: lowConfidence
         )
     }
@@ -44,17 +55,21 @@ public struct FluencyMetrics: Equatable, Sendable {
         token.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.symbols))
     }
 
-    private static func countFillers(in texts: [String]) -> [String: Int] {
+    private static func fillers(for language: String) -> Fillers {
+        Locale(identifier: language).language.languageCode == .russian ? russianFillers : englishFillers
+    }
+
+    private static func countFillers(in texts: [String], fillers: Fillers) -> [String: Int] {
         var counts: [String: Int] = [:]
         for text in texts {
             let tokens = text.split(whereSeparator: \.isWhitespace).map { normalize(String($0)) }.filter { !$0.isEmpty }
             var index = 0
             while index < tokens.count {
-                if index + 1 < tokens.count, phraseFillers.contains("\(tokens[index]) \(tokens[index + 1])") {
+                if index + 1 < tokens.count, fillers.phrases.contains("\(tokens[index]) \(tokens[index + 1])") {
                     counts["\(tokens[index]) \(tokens[index + 1])", default: 0] += 1
                     index += 2
                 } else {
-                    if singleFillers.contains(tokens[index]) { counts[tokens[index], default: 0] += 1 }
+                    if fillers.single.contains(tokens[index]) { counts[tokens[index], default: 0] += 1 }
                     index += 1
                 }
             }

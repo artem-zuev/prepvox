@@ -54,7 +54,7 @@ import Testing
         course.setup.weeks = 1
         let session = Interview(id: UUID(), createdAt: Date(), setup: InterviewSetup(title: "", vacancy: "", resume: "", interviewLanguage: "de-DE", nativeLanguage: "ru", durationMinutes: 30),
                                 status: .finished, plan: nil, turns: [], report: nil)
-        let metrics = FluencyMetrics.compute(turns: [])
+        let metrics = FluencyMetrics.compute(turns: [], language: "de-DE")
         #expect(Prompts.lessonReviewInstruction(course: course, session: session, lesson: 2, metrics: metrics).contains("return an empty list"))
         #expect(Prompts.lessonReviewInstruction(course: course, session: session, lesson: 1, metrics: metrics).contains("starting with lesson 2"))
     }
