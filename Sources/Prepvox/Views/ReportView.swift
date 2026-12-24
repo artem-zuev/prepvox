@@ -64,6 +64,10 @@ struct ReportView: View {
                             Text(text).textSelection(.enabled)
                         }
                     }
+                    if interview.mode == .interview {
+                        StudyGuideActions(interviewId: interview.id)
+                            .padding(.top, 4)
+                    }
                 }
             }
         }

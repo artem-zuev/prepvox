@@ -69,8 +69,7 @@ public struct AnthropicClient: LLMClient {
                 let config = OutputConfig(effort: request.effort, format: request.jsonSchema.map { OutputConfig.Format(schema: $0) })
                 try container.encode(config, forKey: .outputConfig)
             }
-            let isSpokenReply = request.jsonSchema == nil
-            if isSpokenReply && request.model.hasPrefix("claude-sonnet-5-5") {
+            if request.isSpokenReply && request.model.hasPrefix("claude-sonnet-5-5") {
                 try container.encode(TypeTag(type: "between_tools"), forKey: .thinking)
             }
             try container.encode(TypeTag(type: "ephemeral"), forKey: .cacheControl)

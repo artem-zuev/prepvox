@@ -143,6 +143,40 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
         #expect(!FileManager.default.fileExists(atPath: audio.path))
     }
 
+    @Test func studyGuideSaveLoadAndReplace() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        #expect(storage.loadStudyGuide(interviewId: interview.id) == nil)
+        try storage.saveStudyGuide("# Guide\n\nКафка\n", interviewId: interview.id)
+        #expect(storage.loadStudyGuide(interviewId: interview.id) == "# Guide\n\nКафка\n")
+        #expect(storage.studyGuideURL(interviewId: interview.id).path.hasSuffix("\(interview.id.uuidString)/study-guide.md"))
+        try storage.saveStudyGuide("# New", interviewId: interview.id)
+        #expect(storage.loadStudyGuide(interviewId: interview.id) == "# New")
+        #expect(try storage.load(id: interview.id).setup == interview.setup)
+    }
+
+    @Test func studyGuideGoesWithItsInterview() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        try storage.saveStudyGuide("# Guide", interviewId: interview.id)
+        try storage.delete(id: interview.id)
+        #expect(storage.loadStudyGuide(interviewId: interview.id) == nil)
+        #expect(!FileManager.default.fileExists(atPath: storage.studyGuideURL(interviewId: interview.id).path))
+    }
+
+    @Test func studyGuideDoesNotRecreateADeletedInterview() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        try storage.delete(id: interview.id)
+        #expect(throws: (any Error).self) { try storage.saveStudyGuide("# Guide", interviewId: interview.id) }
+        let folder = storage.studyGuideURL(interviewId: interview.id).deletingLastPathComponent()
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        #expect(try storage.list().isEmpty)
+    }
+
     @Test func deleteCourseRemovesOnlyItsSessions() throws {
         let storage = makeStorage()
         let deleted = makeCourse()

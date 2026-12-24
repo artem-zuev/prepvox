@@ -2,7 +2,7 @@
 
 Practice job interviews out loud, in the language you will be interviewed in.
 
-Prepvox is a free, open-source macOS app. You paste a vacancy and your resume, and an AI model plans an interview for that role and then conducts it by voice. You answer by speaking. When the interview ends, you get a report on grammar, wording, vocabulary, technical answers and fluency. Each remark has a better way to say it and lets you replay the moment you said it. The report also reviews your answer to each question: a rating, what was missing or wrong, and an example of a strong answer.
+Prepvox is a free, open-source macOS app. You paste a vacancy and your resume, and an AI model plans an interview for that role and then conducts it by voice. You answer by speaking. When the interview ends, you get a report on grammar, wording, vocabulary, technical answers and fluency. Each remark has a better way to say it and lets you replay the moment you said it. The report also reviews your answer to each question: a rating, what was missing or wrong, and an example of a strong answer. For the topics you answered weakly, the report can ask the model for a study guide: a long document that explains how each topic works, so that you understand it and do not just learn an answer.
 
 It is built for people preparing for an interview in a foreign language, for example a Russian speaker practicing an English interview. The live transcript can show every line in both languages. You can also practice in your native language: then the report leaves out grammar, vocabulary and pronunciation.
 
@@ -25,6 +25,7 @@ The people and companies in these screenshots are made up.
 - A live transcript in two languages, using on-device translation.
 - A timer that makes the interviewer wrap up on time.
 - A feedback report with fluency metrics, a review of each answer with an example of a strong one, and replay of your own answers.
+- A study guide on your weak topics. **Study weak topics** in the report's focus areas asks the model for plans, feedback and lessons to write a Markdown document: for each topic, what you said, what was missing, how it works from the fundamentals, a worked example, trade-offs, an answer to give and self-check questions, with a short part on delivery at the end. It opens in its own window, and **Export Markdown…** saves a copy.
 
 ### Language courses
 
@@ -78,7 +79,7 @@ The ad-hoc signature changes with every build, so after a rebuild macOS may ask 
 
 ## Models
 
-Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview plans and writes reports, so a larger model helps. **Live interview** talks with you, so speed matters more. Each role has its own provider, model and effort.
+Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview plans and writes reports and study guides, so a larger model helps. **Live interview** talks with you, so speed matters more. Each role has its own provider, model and effort.
 
 **Effort** is Low, Medium or High. Higher effort means a longer think before the answer, so keep it low for the live interview. Prepvox passes the level to the Anthropic API, Claude CLI, Codex CLI and OpenAI-compatible servers. OpenAI's GPT-3.5 and GPT-4 families don't have this setting, so for them Prepvox leaves it out. Ollama is described below.
 
@@ -124,7 +125,7 @@ Prepvox looks for both CLIs in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.loc
 
 ## Privacy
 
-Interviews, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
+Interviews, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. A study guide is stored in the same folder as `study-guide.md`. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
 
 - The vacancy, your resume, the transcript and, for a course, your student profile are sent to the model provider you chose:
   - Anthropic API: to Anthropic.

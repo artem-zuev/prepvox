@@ -65,6 +65,18 @@ public struct Storage: Sendable {
         interviewDirectory(interviewId).appendingPathComponent(Self.sessionAudioFile)
     }
 
+    public func studyGuideURL(interviewId: UUID) -> URL {
+        interviewDirectory(interviewId).appendingPathComponent("study-guide.md")
+    }
+
+    public func loadStudyGuide(interviewId: UUID) -> String? {
+        try? String(contentsOf: studyGuideURL(interviewId: interviewId), encoding: .utf8)
+    }
+
+    public func saveStudyGuide(_ markdown: String, interviewId: UUID) throws {
+        try Data(markdown.utf8).write(to: studyGuideURL(interviewId: interviewId), options: .atomic)
+    }
+
     public func loadSettings() -> AppSettings {
         guard let data = try? Data(contentsOf: settingsURL),
               let settings = try? JSONDecoder().decode(AppSettings.self, from: data)

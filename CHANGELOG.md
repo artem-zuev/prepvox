@@ -8,6 +8,7 @@ Notable changes to Prepvox. Version numbers follow [Semantic Versioning](https:/
 - An interview in your native language has no translation, and its report leaves out grammar, vocabulary and pronunciation.
 - The report reviews your answer to each question: a rating, what was missing or wrong, and an example of a strong answer. Reports of earlier interviews stay as they were.
 - Filler words are counted in Russian answers too.
+- A study guide on weak topics. **Study weak topics** in the report's focus areas asks the model for plans, feedback and lessons to write a Markdown document that explains each topic you answered weakly, with a worked example, trade-offs, an answer to give and self-check questions. It opens in its own window and can be exported as Markdown.
 
 ## 0.1.0
 

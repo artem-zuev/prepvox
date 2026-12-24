@@ -17,6 +17,7 @@ final class AppState {
     var selectedInterviewID: UUID?
     var selectedCourseID: UUID?
     var reportStatus: [UUID: ReportStatus] = [:]
+    var studyGuideStatus: [UUID: StudyGuideStatus] = [:]
 
     enum Sidebar: Hashable {
         case interviews, courses
@@ -24,6 +25,11 @@ final class AppState {
 
     enum ReportStatus: Equatable {
         case generating
+        case failed(String)
+    }
+
+    enum StudyGuideStatus: Equatable {
+        case writing(words: Int)
         case failed(String)
     }
 
@@ -83,6 +89,46 @@ final class AppState {
         }
     }
 
+    func writeStudyGuide(for id: UUID) {
+        guard !isWritingStudyGuide(id),
+              let interview = interviews.first(where: { $0.id == id }), interview.mode == .interview,
+              let report = interview.report else { return }
+        let settings = settings
+        let client: any LLMClient
+        do {
+            client = try llmClient(for: .background)
+        } catch {
+            studyGuideStatus[id] = .failed(LLMErrorMessage.text(for: error, provider: settings.backgroundModel.provider))
+            return
+        }
+        studyGuideStatus[id] = .writing(words: 0)
+        Task {
+            do {
+                let guide = try await StudyGuideGenerator(client: client).write(interview: interview, report: report, settings: settings) { words in
+                    await self.showStudyGuideProgress(words, for: id)
+                }
+                try storage.saveStudyGuide(guide, interviewId: id)
+                studyGuideStatus[id] = nil
+            } catch {
+                studyGuideStatus[id] = .failed(LLMErrorMessage.text(for: error, provider: settings.backgroundModel.provider))
+            }
+        }
+    }
+
+    private func showStudyGuideProgress(_ words: Int, for id: UUID) {
+        let shown = words / 10 * 10
+        guard case .writing(let current) = studyGuideStatus[id], current != shown else { return }
+        studyGuideStatus[id] = .writing(words: shown)
+    }
+
+    func isWritingStudyGuide(_ id: UUID) -> Bool {
+        if case .writing = studyGuideStatus[id] { true } else { false }
+    }
+
+    func hasStudyGuide(_ id: UUID) -> Bool {
+        FileManager.default.fileExists(atPath: storage.studyGuideURL(interviewId: id).path)
+    }
+
     func save(_ interview: Interview) throws {
         try storage.save(interview)
         if let index = interviews.firstIndex(where: { $0.id == interview.id }) {
@@ -101,7 +147,7 @@ final class AppState {
     }
 
     func isBusy(_ id: UUID) -> Bool {
-        activeSessionID == id || reportStatus[id] == .generating
+        activeSessionID == id || reportStatus[id] == .generating || isWritingStudyGuide(id)
     }
 
     func rename(interview id: UUID, to title: String) throws {
@@ -118,6 +164,7 @@ final class AppState {
         }
         interviews.removeAll { $0.id == id }
         reportStatus[id] = nil
+        studyGuideStatus[id] = nil
         if selectedInterviewID == id { selectedInterviewID = nil }
     }
 }

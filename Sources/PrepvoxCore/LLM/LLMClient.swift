@@ -24,6 +24,7 @@ public enum LLMError: Error, Equatable {
     case truncated
     case decoding(String)
     case incomplete
+    case emptyResponse
     case cliNotFound(String)
     case notSignedIn(String)
     case rateLimited(String)

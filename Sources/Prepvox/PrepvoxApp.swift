@@ -35,6 +35,12 @@ struct PrepvoxApp: App {
         .commandsRemoved()
         .restorationBehavior(.disabled)
         .environment(appState)
+        WindowGroup("Study Guide", id: "study-guide", for: UUID.self) { $id in
+            if let id { StudyGuideView(interviewId: id) }
+        }
+        .commandsRemoved()
+        .restorationBehavior(.disabled)
+        .environment(appState)
         Window("Prepvox Settings", id: "settings") { SettingsView().environment(appState) }
             .restorationBehavior(.disabled)
             .commands {

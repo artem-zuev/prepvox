@@ -6,7 +6,7 @@ struct LessonCardsPanel: View {
     let plan: InterviewPlan
     let elapsedSeconds: Int
     @State private var browsed: Int?
-    @State private var page = Self.makePage()
+    @State private var page = WebPage.offline()
 
     private var cards: [Int] { plan.cardBlocks }
     private var current: Int { plan.cardIndex(at: TimeInterval(elapsedSeconds)) ?? 0 }
@@ -39,32 +39,9 @@ struct LessonCardsPanel: View {
         }
         .onChange(of: current) { browsed = nil }
         .task(id: shown) {
-            let events = page.load(html: Self.document(plan.blocks[cards[shown]].card ?? ""))
+            let events = page.load(html: WebPage.offlineDocument(body: plan.blocks[cards[shown]].card ?? "", style: Self.style))
             do { for try await _ in events {} } catch {}
         }
-    }
-
-    private struct BlankOnly: WebPage.NavigationDeciding {
-        func decidePolicy(for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences) async -> WKNavigationActionPolicy {
-            action.request.url?.absoluteString == "about:blank" ? .allow : .cancel
-        }
-    }
-
-    private static func makePage() -> WebPage {
-        var configuration = WebPage.Configuration()
-        configuration.loadsSubresources = false
-        configuration.defaultNavigationPreferences.allowsContentJavaScript = false
-        return WebPage(configuration: configuration, navigationDecider: BlankOnly())
-    }
-
-    private static func document(_ card: String) -> String {
-        """
-        <!DOCTYPE html>
-        <html><head><meta charset="utf-8">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-        <style>\(style)</style>
-        </head><body>\(card)</body></html>
-        """
     }
 
     private static let style = """

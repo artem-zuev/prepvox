@@ -13,6 +13,7 @@ enum LLMErrorMessage {
         case .decoding: String(localized: "Unexpected response from the model")
         case .stream(let message): String(localized: "\(name) error: \(message)")
         case .incomplete: String(localized: "\(name) stopped before finishing the answer")
+        case .emptyResponse: String(localized: "The model returned an empty answer")
         case .cliNotFound: String(localized: "\(name) not found. Install it or set its path in Settings → Models.")
         case .notSignedIn: provider == .codexCLI
             ? String(localized: "Codex is not signed in. Run “codex login” in Terminal.")

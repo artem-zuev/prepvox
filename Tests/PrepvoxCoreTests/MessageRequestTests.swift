@@ -18,7 +18,8 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
                 Message(role: .assistant, content: "a"),
                 Message(role: .user, content: "u2"),
             ],
-            effort: "low"
+            effort: "low",
+            isSpokenReply: true
         )
         let json = try encoded(request)
         #expect((json["thinking"] as? [String: Any])?["type"] as? String == "between_tools")
@@ -69,13 +70,13 @@ private func encoded(_ request: MessageRequest) throws -> [String: Any] {
         #expect(try encoded(request)["fallbacks"] == nil)
     }
 
-    @Test(arguments: [("claude-sonnet-5-5", false, true), ("claude-sonnet-5-5", true, false), ("claude-opus-5-5", false, false), ("claude-haiku-5-5", false, false)])
-    func onlySpokenSonnetRepliesSkipUpfrontThinking(model: String, structured: Bool, skips: Bool) throws {
+    @Test(arguments: [("claude-sonnet-5-5", true, true), ("claude-sonnet-5-5", false, false), ("claude-opus-5-5", true, false), ("claude-haiku-5-5", true, false)])
+    func onlySpokenSonnetRepliesSkipUpfrontThinking(model: String, spoken: Bool, skips: Bool) throws {
         let request = MessageRequest(
             model: model,
             maxTokens: 10,
             messages: [Message(role: .user, content: "hi")],
-            jsonSchema: structured ? ["type": "object"] : nil
+            isSpokenReply: spoken
         )
         #expect((try encoded(request)["thinking"] != nil) == skips)
     }

@@ -50,14 +50,16 @@ public struct MessageRequest: Sendable {
     var messages: [Message]
     public var effort: String?
     var jsonSchema: JSONValue?
+    var isSpokenReply: Bool
 
     init(model: String, maxTokens: Int, system: String? = nil, messages: [Message],
-                effort: String? = nil, jsonSchema: JSONValue? = nil) {
+                effort: String? = nil, jsonSchema: JSONValue? = nil, isSpokenReply: Bool = false) {
         self.model = model
         self.maxTokens = maxTokens
         self.system = system
         self.messages = messages
         self.effort = effort
         self.jsonSchema = jsonSchema
+        self.isSpokenReply = isSpokenReply
     }
 }

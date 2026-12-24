@@ -14,7 +14,7 @@ public struct LLMInterviewer: InterviewerLLM {
     public func reply(to history: [Message]) -> AsyncThrowingStream<String, Error> {
         let request = MessageRequest(
             model: model.model, maxTokens: 8192, system: system, messages: history,
-            effort: model.effort.rawValue
+            effort: model.effort.rawValue, isSpokenReply: true
         )
         let events = client.stream(request)
         return AsyncThrowingStream { continuation in
