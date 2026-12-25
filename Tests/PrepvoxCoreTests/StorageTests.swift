@@ -177,6 +177,57 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
         #expect(try storage.list().isEmpty)
     }
 
+    @Test func explanationsKeepTheirOrder() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        #expect(try storage.loadExplanations(interviewId: interview.id).isEmpty)
+        let explanations = [makeExplanation("second"), makeExplanation("first"), makeExplanation("third")]
+        try storage.saveExplanations(explanations, interviewId: interview.id)
+        #expect(try storage.loadExplanations(interviewId: interview.id) == explanations)
+        try storage.saveExplanations([explanations[0], explanations[2]], interviewId: interview.id)
+        #expect(try storage.loadExplanations(interviewId: interview.id) == [explanations[0], explanations[2]])
+    }
+
+    @Test func unreadableExplanationsAreAnError() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        let folder = storage.studyGuideURL(interviewId: interview.id).deletingLastPathComponent()
+        try Data("not json".utf8).write(to: folder.appendingPathComponent("study-guide-explanations.json"))
+        #expect(throws: (any Error).self) { try storage.loadExplanations(interviewId: interview.id) }
+    }
+
+    @Test func explanationsDoNotRecreateADeletedInterview() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        try storage.delete(id: interview.id)
+        #expect(throws: (any Error).self) { try storage.saveExplanations([makeExplanation("late")], interviewId: interview.id) }
+        #expect(try storage.list().isEmpty)
+    }
+
+    @Test func newStudyGuideRemovesOldExplanations() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        try storage.saveStudyGuide("# Guide", interviewId: interview.id)
+        try storage.saveExplanations([makeExplanation("old")], interviewId: interview.id)
+        try storage.saveStudyGuide("# New", interviewId: interview.id)
+        #expect(try storage.loadExplanations(interviewId: interview.id).isEmpty)
+    }
+
+    @Test func failedStudyGuideReplacementKeepsExplanations() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        try storage.saveExplanations([makeExplanation("old")], interviewId: interview.id)
+        let blocker = storage.studyGuideURL(interviewId: interview.id).appendingPathComponent("blocker")
+        try FileManager.default.createDirectory(at: blocker, withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) { try storage.saveStudyGuide("# New", interviewId: interview.id) }
+        #expect(try storage.loadExplanations(interviewId: interview.id).map(\.question.prompt) == ["old"])
+    }
+
     @Test func deleteCourseRemovesOnlyItsSessions() throws {
         let storage = makeStorage()
         let deleted = makeCourse()

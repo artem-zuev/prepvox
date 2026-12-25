@@ -28,9 +28,13 @@ struct StudyGuideActions: View {
                 .foregroundStyle(.secondary)
             case .failed(let message):
                 Text(message).foregroundStyle(.red)
-                Button("Try again") { appState.writeStudyGuide(for: interviewId) }
+                Button("Try again") {
+                    if explanationCount == 0 { appState.writeStudyGuide(for: interviewId) } else { confirmingRewrite = true }
+                }
+                .disabled(appState.isExplaining(interviewId))
             case nil where exists:
                 Button("Write again…") { confirmingRewrite = true }
+                    .disabled(appState.isExplaining(interviewId))
             case nil:
                 Button { appState.writeStudyGuide(for: interviewId) } label: {
                     Label("Study weak topics", systemImage: "book.pages")
@@ -42,32 +46,45 @@ struct StudyGuideActions: View {
             Button("Write again") { appState.writeStudyGuide(for: interviewId) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The new study guide replaces the current one once it is written. Until then the current one stays open to read.")
+            switch explanationCount {
+            case 0: Text("The new study guide replaces the current one once it is written. Until then the current one stays open to read.")
+            case let count?: Text("The new study guide replaces the current one once it is written. Explanations that will be deleted with the current one: \(count). To keep them, export the current study guide first.")
+            case nil: Text("The new study guide replaces the current one once it is written. The explanations in the current one could not be read and will be deleted with it.")
+            }
         }
+        .onAppear { try? appState.loadExplanations(for: interviewId) }
+    }
+
+    private var explanationCount: Int? {
+        appState.explanations[interviewId]?.count { $0.explanation != nil }
     }
 }
 
 struct StudyGuideView: View {
     let interviewId: UUID
     @Environment(AppState.self) private var appState
-    @State private var page = WebPage.offline()
+    @State private var page = StudyGuidePage()
     @State private var markdown: String?
+    @State private var asking: StudyGuideSelection?
+    @State private var prompt = ""
+    @State private var deleting: UUID?
+    @State private var unreadableExplanations: String?
     @State private var failure: String?
 
     private var interview: Interview? { appState.interviews.first { $0.id == interviewId } }
+    private var entries: [ExplanationEntry] { appState.explanations[interviewId] ?? [] }
 
     var body: some View {
         Group {
             if let interview, let markdown {
                 VStack(spacing: 0) {
-                    WebView(page)
+                    WebView(page.web)
+                        .overlay { askButton }
+                        .clipped()
+                        .onAppear { page.onAction = perform }
+                        .onDisappear { page.onAction = { _, _ in } }
                     Divider()
-                    Label("Written by a model. Check the details against the official documentation.", systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                    footer
                 }
                 .toolbar {
                     Button("Export Markdown…", systemImage: "square.and.arrow.up") { export(markdown, title: interview.setup.displayTitle) }
@@ -80,15 +97,90 @@ struct StudyGuideView: View {
         }
         .frame(minWidth: 560, minHeight: 480)
         .task(id: appState.studyGuideStatus[interviewId] == nil) {
+            loadExplanations()
             let latest = appState.storage.loadStudyGuide(interviewId: interviewId)
             guard latest != markdown else { return }
             markdown = latest
-            guard let latest else { return }
-            let events = page.load(html: WebPage.offlineDocument(body: MarkdownHTML.render(latest), style: Self.style))
-            do { for try await _ in events {} } catch {}
+            asking = nil
+            if let latest { await page.load(StudyGuideDocument(latest)) }
+        }
+        .task(id: page.isLoaded ? entries : nil) {
+            if page.isLoaded { await page.show(entries) }
+        }
+        .confirmationDialog("Delete this explanation?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            presenting: deleting) { id in
+            Button("Delete", role: .destructive) { remove(id) }
+            Button("Cancel", role: .cancel) {}
         }
         .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") {}
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        Group {
+            if let unreadableExplanations {
+                Label("Could not read the saved explanations, so new questions are off: \(unreadableExplanations)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            } else {
+                Label("Written by a model. Check the details against the official documentation.", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var askButton: some View {
+        if let place = page.selection ?? asking, appState.canAsk(about: interviewId) {
+            GeometryReader { geometry in
+                if (0...geometry.size.height).contains(place.end.y) {
+                    Button("Ask about the selection", systemImage: "questionmark.bubble") { asking = place }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut("e")
+                        .help("Ask about the selection (⌘E)")
+                        .popover(isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+                            if let asking {
+                                ExplanationPrompt(selection: asking, prompt: $prompt) { ask($0, about: asking) }
+                            }
+                        }
+                        .position(x: min(place.end.x + 20, geometry.size.width - 24), y: min(place.end.y + 16, geometry.size.height - 16))
+                }
+            }
+        }
+    }
+
+    private func ask(_ prompt: String, about selection: StudyGuideSelection) {
+        asking = nil
+        appState.ask(StudyGuideQuestion(block: selection.block, explanationId: selection.explanationId, selection: selection.text, prompt: prompt),
+                     interview: interviewId)
+    }
+
+    private func perform(_ action: StudyGuidePage.Action, on id: UUID) {
+        switch action {
+        case .retry: appState.retryExplanation(id, interview: interviewId)
+        case .remove: remove(id)
+        case .delete: deleting = id
+        }
+    }
+
+    private func remove(_ id: UUID) {
+        do {
+            try appState.removeExplanation(id, interview: interviewId)
+        } catch {
+            failure = String(localized: "Could not delete the explanation: \(error.localizedDescription)")
+        }
+    }
+
+    private func loadExplanations() {
+        do {
+            try appState.loadExplanations(for: interviewId)
+            unreadableExplanations = nil
+        } catch {
+            unreadableExplanations = error.localizedDescription
         }
     }
 
@@ -100,29 +192,10 @@ struct StudyGuideView: View {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try Data(markdown.utf8).write(to: url, options: .atomic)
+            let exported = StudyGuideDocument(markdown).markdown(with: entries.compactMap(\.explanation))
+            try Data(exported.utf8).write(to: url, options: .atomic)
         } catch {
             failure = String(localized: "Could not export: \(error.localizedDescription)")
         }
     }
-
-    private static let style = """
-    :root { color-scheme: light dark; }
-    body { font: 15px/1.6 -apple-system, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 32px 48px; }
-    h1 { font-size: 26px; line-height: 1.25; margin: 0 0 16px; }
-    h2 { font-size: 21px; line-height: 1.3; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
-    h3 { font-size: 17px; margin: 26px 0 8px; }
-    h4, h5, h6 { font-size: 15px; margin: 18px 0 6px; }
-    p { margin: 10px 0; }
-    ul, ol { padding-left: 24px; }
-    li > p { margin: 4px 0; }
-    code { font: 13px/1.45 ui-monospace, Menlo, monospace; background: rgba(128, 128, 128, 0.15); border-radius: 4px; padding: 1px 4px; }
-    pre { font-size: 13px; line-height: 1.45; background: rgba(128, 128, 128, 0.12); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
-    pre code { background: none; padding: 0; }
-    blockquote { margin: 12px 0; padding: 2px 0 2px 14px; border-left: 3px solid rgba(10, 132, 255, 0.6); }
-    table { border-collapse: collapse; display: block; overflow-x: auto; margin: 14px 0; }
-    th, td { border: 1px solid rgba(128, 128, 128, 0.35); padding: 6px 10px; text-align: left; vertical-align: top; }
-    th { background: rgba(128, 128, 128, 0.12); }
-    hr { border: none; border-top: 1px solid rgba(128, 128, 128, 0.35); margin: 28px 0; }
-    """
 }

@@ -16,22 +16,10 @@ public struct StudyGuideGenerator: Sendable {
             messages: [Message(role: .user, content: Prompts.studyGuideInstruction(interview: interview, report: report))],
             effort: settings.backgroundModel.effort.rawValue
         )
-        var guide = ""
         var words = WordCount()
-        var finished = false
-        for try await event in client.stream(request) {
-            switch event {
-            case .textDelta(let delta):
-                guide += delta
-                if words.add(delta) { await progress(words.total) }
-            case .stop(let reason):
-                try reason.requireFinished()
-                finished = true
-            }
+        return try await client.markdown(request) { delta in
+            if words.add(delta) { await progress(words.total) }
         }
-        guard finished else { throw LLMError.incomplete }
-        guard guide.contains(where: { !$0.isWhitespace }) else { throw LLMError.emptyResponse }
-        return guide.trimmingCharacters(in: .newlines) + "\n"
     }
 }
 

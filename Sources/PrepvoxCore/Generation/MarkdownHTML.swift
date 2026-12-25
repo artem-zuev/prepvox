@@ -2,16 +2,51 @@ import Foundation
 
 public enum MarkdownHTML {
     public static func render(_ markdown: String) -> String {
-        guard let text = try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .full)) else {
-            return "<p>\(CardHTML.escape(markdown))</p>"
+        blocks(markdown).map(\.html).joined()
+    }
+
+    static func blocks(_ markdown: String) -> [MarkdownBlock] {
+        let source = markdown.components(separatedBy: "\n")
+        var options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full)
+        options.appliesSourcePositionAttributes = true
+        guard let text = try? AttributedString(markdown: markdown, options: options) else {
+            return [MarkdownBlock(html: "<p>\(CardHTML.escape(markdown))</p>", lines: 1...source.count, headingLevel: nil)]
         }
-        var renderer = Renderer()
-        for run in text.runs {
-            renderer.append(String(text[run.range].characters),
-                            blocks: run.presentationIntent?.components.reversed() ?? [],
-                            inline: run.inlinePresentationIntent ?? [])
+        var blocks: [MarkdownBlock] = []
+        var renderers: [Renderer] = []
+        var topLevel: PresentationIntent.IntentType?
+        for (intent, inline, range) in text.runs[\.presentationIntent, \.inlinePresentationIntent] {
+            let components = Array(intent?.components.reversed() ?? [])
+            if blocks.isEmpty || components.first == nil || components.first?.identity != topLevel?.identity {
+                topLevel = components.first
+                renderers.append(Renderer())
+                blocks.append(MarkdownBlock(html: "", lines: nil, headingLevel: headingLevel(topLevel?.kind)))
+            }
+            let last = blocks.count - 1
+            renderers[last].append(String(text[range].characters), blocks: components, inline: inline ?? [])
+            for case (let position?, _) in text[range].runs[\.markdownSourcePosition] {
+                let start = min(position.startLine, blocks[last].lines?.lowerBound ?? position.startLine)
+                blocks[last].lines = start...max(start, position.endLine, blocks[last].lines?.upperBound ?? start)
+            }
         }
-        return renderer.finish()
+        for index in blocks.indices { blocks[index].html = renderers[index].finish() }
+        extendToBlankLine(&blocks, source: source)
+        return blocks
+    }
+
+    private static func headingLevel(_ kind: PresentationIntent.Kind?) -> Int? {
+        if case .header(let level)? = kind { level } else { nil }
+    }
+
+    private static func extendToBlankLine(_ blocks: inout [MarkdownBlock], source: [String]) {
+        var limit = source.count
+        for index in blocks.indices.reversed() {
+            guard let lines = blocks[index].lines else { continue }
+            var end = lines.upperBound
+            while end < limit, source[end].contains(where: { !$0.isWhitespace }) { end += 1 }
+            blocks[index].lines = lines.lowerBound...end
+            limit = lines.lowerBound - 1
+        }
     }
 
     private struct OpenBlock {

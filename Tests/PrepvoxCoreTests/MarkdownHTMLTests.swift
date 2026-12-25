@@ -49,4 +49,53 @@ import Testing
     @Test func emptyInput() {
         #expect(MarkdownHTML.render("") == "")
     }
+
+    @Test func blocksKnowTheirSourceLines() {
+        let markdown = """
+        # Guide
+
+        First line
+        second line
+
+        - one
+          - inner
+        - two
+
+          ```sql
+          select 1;
+          ```
+
+        | a | b |
+        |---|---|
+        | 1 |  |
+
+        ```java
+        run();
+
+        stop();
+        ```
+
+        ---
+
+        End
+        """
+        let blocks = MarkdownHTML.blocks(markdown)
+        #expect(blocks.map(\.lines) == [1...1, 3...4, 6...12, 14...16, 18...22, nil, 26...26])
+        #expect(blocks.map(\.headingLevel) == [1, nil, nil, nil, nil, nil, nil])
+        #expect(blocks.map(\.html).joined() == MarkdownHTML.render(markdown))
+        #expect(blocks[1].html == "<p>First line second line</p>")
+        #expect(blocks[5].html == "<hr>")
+    }
+
+    @Test(arguments: [
+        ("Title\n---\n\nText", [1...2, 4...4]),
+        ("- a\n-\n\nText", [1...2, 4...4]),
+        ("| a |\n|---|\n\nText", [1...2, 4...4]),
+        ("<div>\nx\n</div>\n\nText", [1...3, 5...5]),
+        ("## Title\nText\n- item", [1...1, 2...2, 3...3]),
+        ("```\nopen", [1...2]),
+    ])
+    func blockEndsWhereItsMarkupEnds(markdown: String, lines: [ClosedRange<Int>]) {
+        #expect(MarkdownHTML.blocks(markdown).map(\.lines) == lines)
+    }
 }

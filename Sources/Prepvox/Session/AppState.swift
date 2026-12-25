@@ -18,6 +18,7 @@ final class AppState {
     var selectedCourseID: UUID?
     var reportStatus: [UUID: ReportStatus] = [:]
     var studyGuideStatus: [UUID: StudyGuideStatus] = [:]
+    var explanations: [UUID: [ExplanationEntry]] = [:]
 
     enum Sidebar: Hashable {
         case interviews, courses
@@ -90,7 +91,7 @@ final class AppState {
     }
 
     func writeStudyGuide(for id: UUID) {
-        guard !isWritingStudyGuide(id),
+        guard !isWritingStudyGuide(id), !isExplaining(id),
               let interview = interviews.first(where: { $0.id == id }), interview.mode == .interview,
               let report = interview.report else { return }
         let settings = settings
@@ -108,6 +109,7 @@ final class AppState {
                     await self.showStudyGuideProgress(words, for: id)
                 }
                 try storage.saveStudyGuide(guide, interviewId: id)
+                explanations[id] = []
                 studyGuideStatus[id] = nil
             } catch {
                 studyGuideStatus[id] = .failed(LLMErrorMessage.text(for: error, provider: settings.backgroundModel.provider))
@@ -147,7 +149,7 @@ final class AppState {
     }
 
     func isBusy(_ id: UUID) -> Bool {
-        activeSessionID == id || reportStatus[id] == .generating || isWritingStudyGuide(id)
+        activeSessionID == id || reportStatus[id] == .generating || isWritingStudyGuide(id) || isExplaining(id)
     }
 
     func rename(interview id: UUID, to title: String) throws {
@@ -165,6 +167,7 @@ final class AppState {
         interviews.removeAll { $0.id == id }
         reportStatus[id] = nil
         studyGuideStatus[id] = nil
+        explanations[id] = nil
         if selectedInterviewID == id { selectedInterviewID = nil }
     }
 }

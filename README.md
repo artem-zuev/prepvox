@@ -26,6 +26,7 @@ The people and companies in these screenshots are made up.
 - A timer that makes the interviewer wrap up on time.
 - A feedback report with fluency metrics, a review of each answer with an example of a strong one, and replay of your own answers.
 - A study guide on your weak topics. **Study weak topics** in the report's focus areas asks the model for plans, feedback and lessons to write a Markdown document: for each topic, what you said, what was missing, how it works from the fundamentals, a worked example, trade-offs, an answer to give and self-check questions, with a short part on delivery at the end. It opens in its own window, and **Export Markdown…** saves a copy.
+- Explanations inside the study guide. Select any text in it and press the button next to the selection or ⌘E, then ask your own question or choose **More detail** or **Another example**. The same model answers in a block right after that paragraph, list, table or code, with your question and the time. You can also ask about an explanation, delete it, and export the guide with all of them. **Write again…** replaces the guide and deletes its explanations.
 
 ### Language courses
 
@@ -79,7 +80,7 @@ The ad-hoc signature changes with every build, so after a rebuild macOS may ask 
 
 ## Models
 
-Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview plans and writes reports and study guides, so a larger model helps. **Live interview** talks with you, so speed matters more. Each role has its own provider, model and effort.
+Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview plans and writes reports, study guides and the explanations in them, so a larger model helps. **Live interview** talks with you, so speed matters more. Each role has its own provider, model and effort.
 
 **Effort** is Low, Medium or High. Higher effort means a longer think before the answer, so keep it low for the live interview. Prepvox passes the level to the Anthropic API, Claude CLI, Codex CLI and OpenAI-compatible servers. OpenAI's GPT-3.5 and GPT-4 families don't have this setting, so for them Prepvox leaves it out. Ollama is described below.
 
@@ -125,13 +126,14 @@ Prepvox looks for both CLIs in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.loc
 
 ## Privacy
 
-Interviews, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. A study guide is stored in the same folder as `study-guide.md`. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
+Interviews, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. A study guide is stored in the same folder as `study-guide.md`, and the explanations you asked for as `study-guide-explanations.json`. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
 
 - The vacancy, your resume, the transcript and, for a course, your student profile are sent to the model provider you chose:
   - Anthropic API: to Anthropic.
   - Ollama and LM Studio on your Mac: they stay on your Mac.
   - Another OpenAI-compatible server: to that server and whoever runs it.
   - Claude CLI and Codex CLI: to Anthropic or OpenAI through your own Claude Code or Codex account, under that account's terms.
+- A question about a study guide sends the same provider your question, the selected text, the section it is in with its earlier explanations, and the headings of the other sections.
 - If an ElevenLabs key is set, your voice is streamed to ElevenLabs for recognition, and the interviewer's lines are sent to ElevenLabs to be spoken. The recording itself is not uploaded.
 - Settings make a few small requests of their own: **Check** sends a key to the service it belongs to, the model pickers ask your server or Ollama for its list of models, and with an ElevenLabs key the voice list and the voice samples come from ElevenLabs.
 - Without ElevenLabs, recognition and voices run on your Mac. Translation always does. macOS downloads the speech and translation languages from Apple the first time you need them.

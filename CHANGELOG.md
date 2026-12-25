@@ -9,6 +9,7 @@ Notable changes to Prepvox. Version numbers follow [Semantic Versioning](https:/
 - The report reviews your answer to each question: a rating, what was missing or wrong, and an example of a strong answer. Reports of earlier interviews stay as they were.
 - Filler words are counted in Russian answers too.
 - A study guide on weak topics. **Study weak topics** in the report's focus areas asks the model for plans, feedback and lessons to write a Markdown document that explains each topic you answered weakly, with a worked example, trade-offs, an answer to give and self-check questions. It opens in its own window and can be exported as Markdown.
+- Explanations inside the study guide. Select text in it, press the button next to the selection or ⌘E, and ask a question or choose **More detail** or **Another example**. The answer is added after the selected place, with your question and the time, and is included in the Markdown export. **Write again…** tells you how many explanations it will delete.
 
 ## 0.1.0
 

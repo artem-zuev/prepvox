@@ -2,8 +2,9 @@ import SwiftUI
 import WebKit
 
 extension WebPage {
-    static func offline() -> WebPage {
+    static func offline(userContentController: WKUserContentController = WKUserContentController()) -> WebPage {
         var configuration = WebPage.Configuration()
+        configuration.userContentController = userContentController
         configuration.loadsSubresources = false
         configuration.defaultNavigationPreferences.allowsContentJavaScript = false
         return WebPage(configuration: configuration, navigationDecider: BlankOnly())

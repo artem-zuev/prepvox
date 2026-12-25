@@ -74,7 +74,25 @@ public struct Storage: Sendable {
     }
 
     public func saveStudyGuide(_ markdown: String, interviewId: UUID) throws {
-        try Data(markdown.utf8).write(to: studyGuideURL(interviewId: interviewId), options: .atomic)
+        let explanations = explanationsURL(interviewId: interviewId)
+        let previous = FileManager.default.contents(atPath: explanations.path)
+        if FileManager.default.fileExists(atPath: explanations.path) { try FileManager.default.removeItem(at: explanations) }
+        do {
+            try Data(markdown.utf8).write(to: studyGuideURL(interviewId: interviewId), options: .atomic)
+        } catch {
+            try? previous?.write(to: explanations, options: .atomic)
+            throw error
+        }
+    }
+
+    public func loadExplanations(interviewId: UUID) throws -> [StudyGuideExplanation] {
+        let url = explanationsURL(interviewId: interviewId)
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        return try JSONDecoder().decode([StudyGuideExplanation].self, from: Data(contentsOf: url))
+    }
+
+    public func saveExplanations(_ explanations: [StudyGuideExplanation], interviewId: UUID) throws {
+        try encode(explanations).write(to: explanationsURL(interviewId: interviewId), options: .atomic)
     }
 
     public func loadSettings() -> AppSettings {
@@ -97,6 +115,10 @@ public struct Storage: Sendable {
             ids.append(interview.id)
         }
         return ids
+    }
+
+    private func explanationsURL(interviewId: UUID) -> URL {
+        interviewDirectory(interviewId).appendingPathComponent("study-guide-explanations.json")
     }
 
     private var settingsURL: URL {
