@@ -85,6 +85,15 @@ public struct Storage: Sendable {
         }
     }
 
+    public func loadPracticeMaterial(interviewId: UUID) throws -> String {
+        try String(contentsOf: practiceMaterialURL(interviewId: interviewId), encoding: .utf8)
+    }
+
+    public func savePracticeMaterial(_ markdown: String, interviewId: UUID) throws {
+        try FileManager.default.createDirectory(at: interviewDirectory(interviewId), withIntermediateDirectories: true)
+        try Data(markdown.utf8).write(to: practiceMaterialURL(interviewId: interviewId), options: .atomic)
+    }
+
     public func loadExplanations(interviewId: UUID) throws -> [StudyGuideExplanation] {
         let url = explanationsURL(interviewId: interviewId)
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
@@ -115,6 +124,10 @@ public struct Storage: Sendable {
             ids.append(interview.id)
         }
         return ids
+    }
+
+    private func practiceMaterialURL(interviewId: UUID) -> URL {
+        interviewDirectory(interviewId).appendingPathComponent("practice-material.md")
     }
 
     private func explanationsURL(interviewId: UUID) -> URL {

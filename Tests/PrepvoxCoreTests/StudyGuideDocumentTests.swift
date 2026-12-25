@@ -107,4 +107,17 @@ import Testing
         #expect(document.section(around: 0) == 0..<1)
         #expect(document.source(0..<1) == "Intro")
     }
+
+    @Test func sectionsAreTheTopicsWithTheirText() {
+        let document = StudyGuideDocument("# Guide\n\nIntro\n\n## Kafka `acks`\n\nText\n\n### How\n\nMore\n\n## GC\n\nPauses\n")
+        #expect(document.sections.map(\.title) == ["Kafka acks", "GC"])
+        #expect(document.sections.map(\.markdown) == ["## Kafka `acks`\n\nText\n\n### How\n\nMore", "## GC\n\nPauses"])
+    }
+
+    @Test func sectionsKeepExplanationsFromTheExport() {
+        let exported = StudyGuideDocument(guide).markdown(with: [makeExplanation("why", block: 3, answer: "## BECAUSE")])
+        let sections = StudyGuideDocument(exported).sections
+        #expect(sections.map(\.title) == ["Kafka", "GC"])
+        #expect(sections.first?.markdown.contains("> ## BECAUSE") == true)
+    }
 }

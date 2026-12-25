@@ -11,6 +11,21 @@ public struct StudyGuideDocument: Sendable {
 
     public var blockHTML: [String] { blocks.map(\.html) }
 
+    public struct Section: Equatable, Sendable {
+        public let title: String
+        public let markdown: String
+    }
+
+    public var sections: [Section] {
+        blocks.indices.filter { blocks[$0].headingLevel == 2 }.map { heading in
+            Section(title: Self.headingText(source(heading..<heading + 1)), markdown: source(section(around: heading)))
+        }
+    }
+
+    private static func headingText(_ markdown: String) -> String {
+        (try? AttributedString(markdown: markdown)).map { String($0.characters) } ?? markdown
+    }
+
     func section(around block: Int) -> Range<Int> {
         let topics = blocks.indices.filter { isTopic($0) }
         return (topics.last { $0 <= block } ?? 0)..<(topics.first { $0 > block } ?? blocks.count)

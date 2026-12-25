@@ -6,6 +6,8 @@ Prepvox is a free, open-source macOS app. You paste a vacancy and your resume, a
 
 It is built for people preparing for an interview in a foreign language, for example a Russian speaker practicing an English interview. The live transcript can show every line in both languages. You can also practice in your native language: then the report leaves out grammar, vocabulary and pronunciation.
 
+You can then practice those topics out loud: a tutor asks questions, corrects a wrong answer on the spot and shows a card with the explanation.
+
 If you want to learn the language itself, Prepvox can also run a spoken language course with a teacher who remembers what you find difficult.
 
 ![A live interview with the transcript in two languages](.github/images/live-session.png)
@@ -28,6 +30,13 @@ The people and companies in these screenshots are made up.
 - A study guide on your weak topics. **Study weak topics** in the report's focus areas asks the model for plans, feedback and lessons to write a Markdown document: for each topic, what you said, what was missing, how it works from the fundamentals, a worked example, trade-offs, an answer to give and self-check questions, with a short part on delivery at the end. It opens in its own window, and **Export Markdown…** saves a copy.
 - Explanations inside the study guide. Select any text in it and press the button next to the selection or ⌘E, then ask your own question or choose **More detail** or **Another example**. The same model answers in a block right after that paragraph, list, table or code, with your question and the time. You can also ask about an explanation, delete it, and export the guide with all of them. **Write again…** replaces the guide and deletes its explanations.
 
+### Practice lessons
+
+- A voice lesson on technical topics. The tutor asks a question, judges your answer and says at once what was wrong and what is true. A card with the explanation, code or a table appears on the screen at the same moment. One check question follows, and then the lesson moves on.
+- Two ways to start one: **Practice weak topics** next to a study guide, where you choose its topics, or **New practice…** in the **Practice** section, where you type your own topics, such as "Java concurrency basics".
+- The model for plans, feedback and lessons writes the questions, what a right answer must contain, and the cards before the lesson. You choose the language and the length. When the time runs out, the tutor asks no new questions and sums up.
+- Results right after the lesson: which questions you answered yourself, which after an explanation, and which to review, with all their cards. A report follows. It checks the tutor's marks and explanations again, says where the tutor was wrong, and lists what to review.
+
 ### Language courses
 
 - An 8-minute spoken level check, from A2 to C1. A course needs a level of at least A2.
@@ -35,9 +44,9 @@ The people and companies in these screenshots are made up.
 - Spoken lessons in three parts: theory with cards in your native language, practice, and conversation.
 - A review after each lesson. It updates the list of your difficulties and adapts the next lessons to it.
 
-### Both
+### All sessions
 
-- Seven languages and variants to practice: English (US and UK), German, French, Spanish, Italian and Brazilian Portuguese. Interviews can also be in Russian, with an ElevenLabs key: the Mac's speech recognition does not support Russian. Six native languages for translation, theory cards and feedback: Russian, Ukrainian, English, German, French and Spanish. The app's interface is in English.
+- Seven languages and variants to practice: English (US and UK), German, French, Spanish, Italian and Brazilian Portuguese. Interviews and practice lessons can also be in Russian, with an ElevenLabs key: the Mac's speech recognition does not support Russian. Six native languages for translation, theory cards and feedback: Russian, Ukrainian, English, German, French and Spanish. The app's interface is in English.
 - Apple's on-device speech recognition and voices by default. If you add an ElevenLabs key, Prepvox uses ElevenLabs for both. If ElevenLabs fails during a session, Prepvox switches to the Mac's voice or the Mac's recognition and tells you.
 - Microphone and output device selection, with a level meter for tuning sensitivity.
 - A choice of models: the Anthropic API, a local model in Ollama or LM Studio, any OpenAI-compatible server, or the Claude Code and Codex command-line tools you already use. Plans and reports can use one model and the live interview another.
@@ -50,7 +59,7 @@ The people and companies in these screenshots are made up.
   - [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) with a downloaded model, free and fully on your Mac;
   - an API key for OpenAI, OpenRouter or another OpenAI-compatible server;
   - an installed and signed-in [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex) CLI. See the notes under [Models](#models).
-- Optional: an [ElevenLabs API key](https://elevenlabs.io) for more natural voices and more accurate recognition of accented speech. Interviews in Russian need it.
+- Optional: an [ElevenLabs API key](https://elevenlabs.io) for more natural voices and more accurate recognition of accented speech. Interviews and practice lessons in Russian need it.
 - Headphones are recommended, so the interviewer's voice doesn't reach your microphone.
 
 ## Build from source
@@ -77,10 +86,11 @@ The ad-hoc signature changes with every build, so after a rebuild macOS may ask 
 3. Create an interview: paste the vacancy and your resume, then choose the languages and the length.
 4. Press **Start interview**. The model prepares a plan, and then the lobby lets you begin.
 5. After the interview, open the report from the interview's page.
+6. To work on weak topics, press **Study weak topics** in the report and then **Practice weak topics**.
 
 ## Models
 
-Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview plans and writes reports, study guides and the explanations in them, so a larger model helps. **Live interview** talks with you, so speed matters more. Each role has its own provider, model and effort.
+Settings → **Models** has two roles. **Plans, feedback and lessons** prepares interview and lesson plans and writes reports, study guides and the explanations in them, so a larger model helps. **Live interview** talks with you, in lessons too, so speed matters more. Each role has its own provider, model and effort.
 
 **Effort** is Low, Medium or High. Higher effort means a longer think before the answer, so keep it low for the live interview. Prepvox passes the level to the Anthropic API, Claude CLI, Codex CLI and OpenAI-compatible servers. OpenAI's GPT-3.5 and GPT-4 families don't have this setting, so for them Prepvox leaves it out. Ollama is described below.
 
@@ -126,7 +136,7 @@ Prepvox looks for both CLIs in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.loc
 
 ## Privacy
 
-Interviews, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. A study guide is stored in the same folder as `study-guide.md`, and the explanations you asked for as `study-guide-explanations.json`. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
+Interviews, practice lessons, courses, transcripts and recordings are stored only on your Mac, in `~/Library/Application Support/Prepvox`. Your microphone is recorded for the whole session into one file, `answers/session.m4a` in the interview's folder, so that you can replay your answers. A study guide is stored in the same folder as `study-guide.md`, and the explanations you asked for as `study-guide-explanations.json`. A practice lesson has its own folder with its questions, cards, your answers and the tutor's marks. A lesson from a study guide also keeps a copy of the chosen topics there, `practice-material.md`, so it does not depend on the interview. API keys are stored in the macOS Keychain and are not written to disk caches. Prepvox has no analytics and no server of its own.
 
 - The vacancy, your resume, the transcript and, for a course, your student profile are sent to the model provider you chose:
   - Anthropic API: to Anthropic.
@@ -134,7 +144,8 @@ Interviews, courses, transcripts and recordings are stored only on your Mac, in 
   - Another OpenAI-compatible server: to that server and whoever runs it.
   - Claude CLI and Codex CLI: to Anthropic or OpenAI through your own Claude Code or Codex account, under that account's terms.
 - A question about a study guide sends the same provider your question, the selected text, the section it is in with its earlier explanations, and the headings of the other sections.
-- If an ElevenLabs key is set, your voice is streamed to ElevenLabs for recognition, and the interviewer's lines are sent to ElevenLabs to be spoken. The recording itself is not uploaded.
+- A practice lesson sends the same provider the topics you typed or the chosen sections of the study guide with their explanations, then the lesson plan and the conversation. The report adds the marks. A practice lesson does not send the vacancy or your resume, but the sections of a study guide can quote your interview answers.
+- If an ElevenLabs key is set, your voice is streamed to ElevenLabs for recognition, and the lines of the interviewer, teacher or tutor are sent to ElevenLabs to be spoken. The recording itself is not uploaded.
 - Settings make a few small requests of their own: **Check** sends a key to the service it belongs to, the model pickers ask your server or Ollama for its list of models, and with an ElevenLabs key the voice list and the voice samples come from ElevenLabs.
 - Without ElevenLabs, recognition and voices run on your Mac. Translation always does. macOS downloads the speech and translation languages from Apple the first time you need them.
 

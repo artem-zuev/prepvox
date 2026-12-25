@@ -5,7 +5,6 @@ struct ReportView: View {
     let interview: Interview
     @Environment(AppState.self) private var appState
     @State private var player = ClipPlayer()
-    @State private var transcriptShown = false
     @State private var expandedAnswers: Set<Int> = []
 
     private static let categoryOrder: [FeedbackCategory] = [.grammar, .wording, .vocabulary, .technical, .fluency, .possiblePronunciation]
@@ -16,10 +15,11 @@ struct ReportView: View {
                 summaryCard(report)
                 strengthsCard(report)
                 focusAreasCard(report)
+                tutorMistakesCard(report)
                 answersCard(report)
                 fluencyCard
                 detailsCard(report)
-                transcriptCard
+                TranscriptCard(interview: interview)
             }
             .onDisappear { player.stop() }
             .onChange(of: interview.id) { expandedAnswers = [] }
@@ -57,7 +57,7 @@ struct ReportView: View {
         if !report.focusAreas.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Focus areas", systemImage: "scope").font(.headline).foregroundStyle(.orange)
+                    Label(interview.mode == .practice ? "What to review" : "Focus areas", systemImage: "scope").font(.headline).foregroundStyle(.orange)
                     ForEach(Array(report.focusAreas.enumerated()), id: \.offset) { index, text in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(index + 1).").monospacedDigit().foregroundStyle(.orange).fontWeight(.semibold)
@@ -67,6 +67,23 @@ struct ReportView: View {
                     if interview.mode == .interview {
                         StudyGuideActions(interviewId: interview.id)
                             .padding(.top, 4)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tutorMistakesCard(_ report: FeedbackReport) -> some View {
+        if let mistakes = report.tutorMistakes, !mistakes.isEmpty {
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Where the tutor was wrong", systemImage: "exclamationmark.bubble").font(.headline).foregroundStyle(.red)
+                    ForEach(Array(mistakes.enumerated()), id: \.offset) { _, text in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+                            Text(text).textSelection(.enabled)
+                        }
                     }
                 }
             }
@@ -106,12 +123,10 @@ struct ReportView: View {
                 }
                 .buttonStyle(.plain)
                 .help(expanded ? "Hide the review" : "Show the review")
-                Text(answer.rating.title)
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(answer.rating.tint.opacity(0.18), in: Capsule())
-                    .foregroundStyle(answer.rating.tint)
+                if let grade = interview.practice?.attempts.grade(ofAnswer: answer.turnId) {
+                    badge(String(localized: "Tutor: \(grade.gradeTitle)"), tint: .secondary)
+                }
+                badge(answer.rating.title, tint: answer.rating.tint)
                 Text("#\(answer.turnId)").font(.caption).foregroundStyle(.secondary)
                 playButton(for: answer.turnId)
             }
@@ -129,6 +144,15 @@ struct ReportView: View {
                 .padding(.leading, 20)
             }
         }
+    }
+
+    private func badge(_ text: String, tint: Color) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.18), in: Capsule())
+            .foregroundStyle(tint)
     }
 
     private var fluencyCard: some View {
@@ -224,8 +248,13 @@ struct ReportView: View {
             }
         }
     }
+}
 
-    private var transcriptCard: some View {
+struct TranscriptCard: View {
+    let interview: Interview
+    @State private var transcriptShown = false
+
+    var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Transcript", systemImage: "text.bubble").font(.headline)
@@ -245,6 +274,17 @@ struct ReportView: View {
                 Button(transcriptShown ? "Hide transcript" : "Show transcript") { transcriptShown.toggle() }
                     .buttonStyle(.link)
             }
+        }
+    }
+}
+
+private extension TutorMark {
+    var gradeTitle: String {
+        switch self {
+        case .correct: String(localized: "Correct")
+        case .partial: String(localized: "Partial")
+        case .incorrect: String(localized: "Incorrect")
+        case .unclear, .question: ""
         }
     }
 }

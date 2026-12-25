@@ -139,7 +139,7 @@ final class SessionModel {
             stage = .missing
             return
         }
-        if interview.plan != nil {
+        if interview.sessionPlan != nil {
             self.interview = interview
             stage = .lobby
             return
@@ -147,7 +147,7 @@ final class SessionModel {
         let provider = appState.settings.backgroundModel.provider
         do {
             let plan = try await appState.makePlan(for: interview, client: appState.llmClient(for: .background))
-            guard let updated = try appState.update(interview: interviewId, { $0.plan = plan }) else {
+            guard let updated = try appState.update(interview: interviewId, { $0.sessionPlan = plan }) else {
                 stage = .missing
                 return
             }
@@ -161,7 +161,7 @@ final class SessionModel {
 
     func begin() async {
         guard phase == .lobby, !isStarting, let session = interview, session.status == .draft,
-              let plan = session.plan, appState.interviews.contains(where: { $0.id == interviewId }) else { return }
+              let plan = session.sessionPlan, appState.interviews.contains(where: { $0.id == interviewId }) else { return }
         let setup = session.setup
         appState.activeSessionID = interviewId
         isStarting = true
@@ -251,7 +251,8 @@ final class SessionModel {
         let controller = TurnController(
             history: ConversationHistory(openingLine: plan.openingLine, mode: session.mode),
             openingLine: plan.openingLine,
-            clock: InterviewClock(plan: plan, durationMinutes: setup.durationMinutes, mode: session.mode),
+            clock: InterviewClock(plan: session.plan, durationMinutes: setup.durationMinutes, mode: session.mode),
+            practice: session.practice?.plan.map(PracticeLesson.init),
             llm: LLMInterviewer(
                 client: llm,
                 model: settings.liveModel,
@@ -456,6 +457,7 @@ final class SessionModel {
             try appState.update(interview: interviewId) {
                 $0.turns = interview.turns
                 $0.status = interview.status
+                if let lesson = controller.practice { $0.practice?.attempts = lesson.attempts }
             }
             saveError = nil
         } catch {

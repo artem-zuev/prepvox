@@ -141,11 +141,12 @@ public struct CourseLink: Codable, Equatable, Sendable {
     }
 }
 
-public enum SessionMode: Equatable, Sendable { case interview, placement, lesson }
+public enum SessionMode: Equatable, Sendable { case interview, placement, lesson, practice }
 
 extension Interview {
     public var mode: SessionMode {
-        switch course?.lesson {
+        if practice != nil { return .practice }
+        return switch course?.lesson {
         case nil: .interview
         case 0: .placement
         default: .lesson

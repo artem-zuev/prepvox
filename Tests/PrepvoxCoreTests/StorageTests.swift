@@ -103,6 +103,7 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
         let json = #"{"id":"\#(UUID().uuidString)","createdAt":0,"setup":{"title":"T","vacancy":"V","resume":"R","interviewLanguage":"en-US","nativeLanguage":"ru","durationMinutes":30},"status":"finished","turns":[]}"#
         let interview = try JSONDecoder().decode(Interview.self, from: Data(json.utf8))
         #expect(interview.course == nil)
+        #expect(interview.practice == nil)
         #expect(interview.mode == .interview)
     }
 
@@ -251,5 +252,33 @@ private func makeInterview(createdAt: TimeInterval = 1_700_000_000, status: Inte
         #expect(try storage.listCourses().map(\.id) == [kept.id])
         #expect(Set(try storage.list().map(\.id)) == [keptLesson.id, interview.id])
         #expect(!FileManager.default.fileExists(atPath: audio.path))
+    }
+
+    @Test(arguments: [studyGuideSource, .ownTopics(text: "Коллекции Java")]) func practiceSaveAndLoad(_ source: PracticeSource) throws {
+        let storage = makeStorage()
+        var lesson = makePracticeInterview(status: .interrupted, attempts: makeLesson([.question, .incorrect, .correct]).attempts)
+        lesson.practice?.source = source
+        try storage.save(lesson)
+        let loaded = try storage.load(id: lesson.id)
+        #expect(loaded.practice == lesson.practice)
+        #expect(loaded.mode == .practice)
+        #expect(loaded.practice?.attempts.result(of: 1) == .afterExplanation)
+    }
+
+    @Test func practiceDoesNotDependOnItsInterview() throws {
+        let storage = makeStorage()
+        let interview = makeInterview()
+        try storage.save(interview)
+        try storage.saveStudyGuide("## Kafka", interviewId: interview.id)
+        let lesson = makePracticeInterview()
+        try storage.savePracticeMaterial("## Kafka\n\nТекст", interviewId: lesson.id)
+        try storage.save(lesson)
+        try storage.saveStudyGuide("## GC", interviewId: interview.id)
+        #expect(try storage.loadPracticeMaterial(interviewId: lesson.id) == "## Kafka\n\nТекст")
+        try storage.delete(id: interview.id)
+        #expect(try storage.loadPracticeMaterial(interviewId: lesson.id) == "## Kafka\n\nТекст")
+        #expect(try storage.list().map(\.id) == [lesson.id])
+        try storage.delete(id: lesson.id)
+        #expect(throws: (any Error).self) { try storage.loadPracticeMaterial(interviewId: lesson.id) }
     }
 }

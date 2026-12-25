@@ -16,12 +16,13 @@ final class AppState {
     var sidebar = Sidebar.interviews
     var selectedInterviewID: UUID?
     var selectedCourseID: UUID?
+    var selectedPracticeID: UUID?
     var reportStatus: [UUID: ReportStatus] = [:]
     var studyGuideStatus: [UUID: StudyGuideStatus] = [:]
     var explanations: [UUID: [ExplanationEntry]] = [:]
 
     enum Sidebar: Hashable {
-        case interviews, courses
+        case interviews, courses, practice
     }
 
     enum ReportStatus: Equatable {
@@ -75,7 +76,7 @@ final class AppState {
             do {
                 let generator = CourseGenerator(client: client, model: settings.backgroundModel)
                 switch interview.mode {
-                case .interview:
+                case .interview, .practice:
                     let report = try await FeedbackGenerator(client: client).makeReport(interview: interview, settings: settings)
                     try update(interview: id) { $0.report = report }
                 case .placement:
@@ -169,5 +170,6 @@ final class AppState {
         studyGuideStatus[id] = nil
         explanations[id] = nil
         if selectedInterviewID == id { selectedInterviewID = nil }
+        if selectedPracticeID == id { selectedPracticeID = nil }
     }
 }

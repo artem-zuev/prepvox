@@ -17,6 +17,14 @@ public struct ConversationHistory: Sendable, Equatable {
         case .interview: "[Interview starts]"
         case .placement: "[Level check starts]"
         case .lesson: "[Lesson starts]"
+        case .practice: "[Practice starts]"
+        }
+    }
+
+    private static func speaker(_ mode: SessionMode) -> String {
+        switch mode {
+        case .interview, .practice: "candidate"
+        case .placement, .lesson: "student"
         }
     }
 
@@ -25,11 +33,11 @@ public struct ConversationHistory: Sendable, Equatable {
     }
 
     static func interruptionMarker(_ mode: SessionMode) -> String {
-        mode == .interview ? "[interrupted by the candidate]" : "[interrupted by the student]"
+        "[interrupted by the \(speaker(mode))]"
     }
 
     private var silenceMarker: String {
-        mode == .interview ? "[The candidate said nothing]" : "[The student said nothing]"
+        "[The \(Self.speaker(mode)) said nothing]"
     }
 
     func messages(withCandidate text: String, note: TimeNote) -> [Message] {
@@ -44,11 +52,11 @@ public struct ConversationHistory: Sendable, Equatable {
         append(Message(role: .user, content: "\(answer)\n\n<time>\(note.text)</time>"))
     }
 
-    mutating func appendInterviewer(_ text: String, interrupted: Bool) {
+    mutating func appendInterviewer(_ text: String, interrupted: Bool, mark: TutorMark? = nil) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || interrupted else { return }
         let content = interrupted ? Self.interrupted(trimmed, mode: mode) : trimmed
-        append(Message(role: .assistant, content: content))
+        append(Message(role: .assistant, content: mark.map { "\($0.line)\n\(content)" } ?? content))
     }
 
     private mutating func append(_ message: Message) {

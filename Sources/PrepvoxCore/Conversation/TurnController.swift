@@ -8,6 +8,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     public private(set) var turns: [Turn] = []
     public private(set) var history: ConversationHistory
     public private(set) var currentPhrase = ""
+    public private(set) var practice: PracticeLesson?
     public var liveAnswer: String {
         (finals + [partial])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -19,10 +20,16 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         let text: String
         let note: TimeNote
         let messages: [Message]
+        var marked: MarkedReply?
+        var isRepeat = false
         var task: Task<Void, Never>?
         var reply = ""
         var firstTokenAt: TimeInterval?
         var streamDone = false
+
+        func again(isRepeat: Bool = false) -> Request {
+            Request(text: text, note: note, messages: messages, marked: marked.map { MarkedReply(allowed: $0.allowed) }, isRepeat: isRepeat)
+        }
     }
 
     private let openingLine: String
@@ -53,14 +60,16 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     private var splitter = PhraseSplitter()
     private var candidateTurn: Int?
     private var interviewerTurn: Int?
+    private var appliedMark: TutorMark?
 
-    public init(history: ConversationHistory, openingLine: String, clock: InterviewClock, llm: InterviewerLLM,
+    public init(history: ConversationHistory, openingLine: String, clock: InterviewClock, practice: PracticeLesson? = nil, llm: InterviewerLLM,
                 speech: SpeechOutput, recognizer: RecognizerControl,
                 silenceToPrefetch: TimeInterval, silenceToCommit: TimeInterval,
                 describeError: @escaping @MainActor (Error) -> String, now: @escaping @MainActor () -> TimeInterval) {
         self.history = history
         self.openingLine = openingLine
         self.clock = clock
+        self.practice = practice
         self.llm = llm
         self.speech = speech
         self.recognizer = recognizer
@@ -144,7 +153,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         if interviewerTurn == 0 {
             history = ConversationHistory(openingLine: ConversationHistory.interrupted(spoken, mode: history.mode), mode: history.mode)
         } else {
-            history.appendInterviewer(spoken, interrupted: true)
+            history.appendInterviewer(spoken, interrupted: true, mark: appliedMark)
         }
         beginListening()
     }
@@ -165,14 +174,22 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     public func retry() {
         guard case .paused = state, let request else { return }
         if candidateTurn == nil { recognizer.setListening(true) }
-        send(Request(text: request.text, note: request.note, messages: request.messages))
+        send(appliedMark.map { Self.continued(request, mark: $0) } ?? request.again())
         play()
+    }
+
+    private static func continued(_ request: Request, mark: TutorMark) -> Request {
+        var messages = request.messages
+        messages[messages.count - 1].content += "\n\n\(Prompts.practiceRepeatNote(mark))"
+        return Request(text: request.text, note: request.note, messages: messages, marked: MarkedReply(allowed: [mark]))
     }
 
     private func sendAnswer() {
         let text = liveAnswer
-        let note = clock.note(elapsed: now())
-        send(Request(text: text, note: note, messages: history.messages(withCandidate: text, note: note)))
+        let time = clock.note(elapsed: now())
+        let note = practice.map { Prompts.practiceNote($0, time: time) } ?? time
+        send(Request(text: text, note: note, messages: history.messages(withCandidate: text, note: note),
+                     marked: practice.map { MarkedReply(allowed: $0.allowedMarks(in: note.phase)) }))
     }
 
     private func send(_ newRequest: Request) {
@@ -212,18 +229,34 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
     private func received(_ delta: String, revision expected: Int) {
         guard expected == revision, request != nil else { return }
         if request?.firstTokenAt == nil { request?.firstTokenAt = now() }
-        request?.reply += delta
-        if committedAt != nil { enqueue(splitter.append(delta)) }
+        do {
+            let spoken = try request?.marked?.spokenText(in: delta) ?? delta
+            request?.reply += spoken
+            if committedAt != nil { enqueue(splitter.append(spoken)) }
+        } catch {
+            replyUnusable(error)
+        }
     }
 
     private func streamFinished(revision expected: Int) {
         guard expected == revision, let request else { return }
         guard !request.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            streamFailed(LLMError.incomplete, revision: expected)
+            replyUnusable(LLMError.incomplete)
             return
         }
         self.request?.streamDone = true
         if committedAt != nil { finishStream() }
+    }
+
+    private func replyUnusable(_ error: Error) {
+        guard let request else { return }
+        request.task?.cancel()
+        if request.marked != nil, !request.isRepeat {
+            send(request.again(isRepeat: true))
+        } else {
+            streamFailed(error, revision: revision)
+            revision += 1
+        }
     }
 
     private func streamFailed(_ error: Error, revision expected: Int) {
@@ -309,6 +342,10 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
             recordCandidateTurn(at: time)
         }
         interviewerTurn = turns.count
+        if let mark = request.marked?.mark, let candidateTurn {
+            practice?.apply(mark, in: request.note.phase, answer: request.text, answerTurn: candidateTurn, replyTurn: turns.count)
+            appliedMark = mark
+        }
         turns.append(Turn(id: turns.count, speaker: .interviewer, text: "", translation: nil, startedAt: time, endedAt: time,
                           interrupted: false, audioFile: nil, words: nil,
                           timings: TurnTimings(lastVoiceAt: lastVoiceStoppedAt, finalTextAt: committedAt,
@@ -347,9 +384,10 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         if let interviewerTurn {
             turns[interviewerTurn].text = reply
             turns[interviewerTurn].endedAt = now()
+            practice?.markReplyHeard(turn: interviewerTurn)
         }
-        history.appendInterviewer(reply, interrupted: false)
-        if request.note.phase == .timeUp {
+        history.appendInterviewer(reply, interrupted: false, mark: appliedMark)
+        if request.note.phase == .timeUp || practice?.isClosed == true {
             recognizer.setListening(false)
             state = .finished
         } else {
@@ -363,6 +401,7 @@ public enum TurnState: Equatable, Sendable { case idle, speaking, listening, thi
         committedAt = nil
         candidateTurn = nil
         interviewerTurn = nil
+        appliedMark = nil
         finals = []
         words = []
         partial = ""

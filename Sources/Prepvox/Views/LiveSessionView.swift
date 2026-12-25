@@ -18,6 +18,10 @@ struct LiveSessionView: View {
                 LessonCardsPanel(plan: plan, elapsedSeconds: model.elapsedSeconds)
                     .frame(width: 380)
                 Divider()
+            } else if let lesson = controller.practice {
+                PracticePanel(lesson: lesson)
+                    .frame(width: 380)
+                Divider()
             }
             VStack(spacing: 16) {
                 stage
@@ -131,7 +135,10 @@ struct LiveSessionView: View {
     private var hint: String? {
         switch controller.displayState {
         case .speaking:
-            model.mode == .interview ? String(localized: "Mic is off while the interviewer speaks") : String(localized: "Mic is off while the teacher speaks")
+            model.mode.choose(interview: String(localized: "Mic is off while the interviewer speaks"),
+                              placement: String(localized: "Mic is off while the teacher speaks"),
+                              lesson: String(localized: "Mic is off while the teacher speaks"),
+                              practice: String(localized: "Mic is off while the tutor speaks"))
         case .listening:
             String(localized: "Your answer ends after \(model.silenceToCommit.formatted(.number.precision(.fractionLength(0...1)))) s of silence")
         case .thinking:
@@ -153,7 +160,10 @@ struct LiveSessionView: View {
                 Label("Last reply", systemImage: "text.bubble")
             }
             .toggleStyle(.button)
-            .help(model.mode == .interview ? "Show the interviewer's last reply while you answer" : "Show the teacher's last reply while you answer")
+            .help(model.mode.choose(interview: "Show the interviewer's last reply while you answer",
+                                    placement: "Show the teacher's last reply while you answer",
+                                    lesson: "Show the teacher's last reply while you answer",
+                                    practice: "Show the tutor's last reply while you answer"))
             Button(model.mode.choose(interview: "End interview", placement: "End level check", lesson: "End lesson"), role: .destructive) { confirmingEnd = true }
                 .tint(.red)
         }

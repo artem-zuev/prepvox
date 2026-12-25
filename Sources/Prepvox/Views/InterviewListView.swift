@@ -13,12 +13,14 @@ struct InterviewListView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var showingNew = false
     @State private var showingNewCourse = false
+    @State private var showingNewPractice = false
     @State private var renaming: ListItem?
     @State private var newTitle = ""
     @State private var deleting: ListItem?
     @State private var failure: String?
 
     private var interviews: [Interview] { appState.interviews.filter { $0.mode == .interview } }
+    private var practices: [Interview] { appState.interviews.filter { $0.mode == .practice } }
 
     var body: some View {
         @Bindable var appState = appState
@@ -26,13 +28,9 @@ struct InterviewListView: View {
             Group {
                 switch appState.sidebar {
                 case .interviews:
-                    List(interviews, selection: $appState.selectedInterviewID) { interview in
-                        InterviewRow(interview: interview)
-                            .contextMenu { itemActions(ListItem(interview)) }
-                    }
-                    .onDeleteCommand {
-                        if let interview = interviews.first(where: { $0.id == appState.selectedInterviewID }) { confirmDelete(ListItem(interview)) }
-                    }
+                    sessionList(interviews, selection: $appState.selectedInterviewID)
+                case .practice:
+                    sessionList(practices, selection: $appState.selectedPracticeID)
                 case .courses:
                     List(appState.courses, selection: $appState.selectedCourseID) { course in
                         CourseRow(course: course)
@@ -46,6 +44,7 @@ struct InterviewListView: View {
             .safeAreaInset(edge: .top) {
                 Picker("Mode", selection: $appState.sidebar) {
                     Text("Interviews").tag(AppState.Sidebar.interviews)
+                    Text("Practice").tag(AppState.Sidebar.practice)
                     Text("Courses").tag(AppState.Sidebar.courses)
                 }
                 .pickerStyle(.segmented)
@@ -57,6 +56,7 @@ struct InterviewListView: View {
             .toolbar {
                 switch appState.sidebar {
                 case .interviews: Button("New Interview", systemImage: "plus") { showingNew = true }
+                case .practice: Button("New practice…", systemImage: "plus") { showingNewPractice = true }
                 case .courses: Button("New Course", systemImage: "plus") { showingNewCourse = true }
                 }
             }
@@ -79,6 +79,8 @@ struct InterviewListView: View {
         } detail: {
             if appState.sidebar == .courses {
                 courseDetail
+            } else if appState.sidebar == .practice {
+                practiceDetail
             } else if let interview = interviews.first(where: { $0.id == appState.selectedInterviewID }) {
                 InterviewDetailView(interview: interview)
             } else if interviews.isEmpty {
@@ -100,6 +102,9 @@ struct InterviewListView: View {
         .sheet(isPresented: $showingNewCourse) {
             NewCourseView(settings: appState.settings) { appState.selectedCourseID = $0.id }
         }
+        .sheet(isPresented: $showingNewPractice) {
+            NewPracticeView(settings: appState.settings)
+        }
         .alert("Rename", isPresented: isShown($renaming), presenting: renaming) { item in
             TextField(item.placeholder, text: $newTitle)
             Button("Rename") { rename(item) }
@@ -109,14 +114,22 @@ struct InterviewListView: View {
             Button("Move to Trash", role: .destructive) { delete(item) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
-            Text(item.isCourse
-                 ? "The course, its level check and all its lessons with their recordings will be moved to the Trash."
-                 : "The interview and its recording will be moved to the Trash.")
+            Text(item.deletionMessage)
         }
         .alert(failure ?? "", isPresented: isShown($failure)) {
             Button("OK") {}
         }
         .frame(minWidth: 960, minHeight: 620)
+    }
+
+    private func sessionList(_ sessions: [Interview], selection: Binding<UUID?>) -> some View {
+        List(sessions, selection: selection) { session in
+            InterviewRow(interview: session)
+                .contextMenu { itemActions(ListItem(session)) }
+        }
+        .onDeleteCommand {
+            if let session = sessions.first(where: { $0.id == selection.wrappedValue }) { confirmDelete(ListItem(session)) }
+        }
     }
 
     @ViewBuilder
@@ -166,6 +179,24 @@ struct InterviewListView: View {
     }
 
     @ViewBuilder
+    private var practiceDetail: some View {
+        if let practice = practices.first(where: { $0.id == appState.selectedPracticeID }) {
+            InterviewDetailView(interview: practice)
+        } else if practices.isEmpty {
+            ContentUnavailableView {
+                Label("No practice yet", systemImage: "questionmark.bubble")
+            } description: {
+                Text("Answer questions on your topics by voice. The tutor corrects mistakes right away. To practice the weak topics of an interview, open its report.")
+            } actions: {
+                Button("New practice…") { showingNewPractice = true }
+                    .buttonStyle(.borderedProminent)
+            }
+        } else {
+            ContentUnavailableView("Select a practice lesson", systemImage: "sidebar.left")
+        }
+    }
+
+    @ViewBuilder
     private var courseDetail: some View {
         if let course = appState.courses.first(where: { $0.id == appState.selectedCourseID }) {
             CourseView(course: course)
@@ -190,6 +221,7 @@ private struct ListItem {
     let title: String
     let displayTitle: String
     let placeholder: String
+    let deletionMessage: LocalizedStringKey
 
     init(_ interview: Interview) {
         id = interview.id
@@ -197,6 +229,9 @@ private struct ListItem {
         title = interview.setup.title
         displayTitle = interview.setup.displayTitle
         placeholder = String(localized: "Untitled")
+        deletionMessage = interview.mode == .practice
+            ? "The lesson and its recording will be moved to the Trash."
+            : "The interview and its recording will be moved to the Trash."
     }
 
     init(_ course: Course) {
@@ -205,6 +240,7 @@ private struct ListItem {
         title = course.title ?? ""
         displayTitle = course.displayTitle
         placeholder = LanguageOptions.name(course.setup.targetLanguage)
+        deletionMessage = "The course, its level check and all its lessons with their recordings will be moved to the Trash."
     }
 }
 
@@ -259,9 +295,15 @@ private struct InterviewDetailView: View {
         ScrollView {
             VStack(spacing: 16) {
                 header
-                ReportView(interview: interview)
-                TextCard(title: "Vacancy", systemImage: "briefcase", text: interview.setup.vacancy)
-                TextCard(title: "Resume", systemImage: "person.text.rectangle", text: interview.setup.resume)
+                if let practice = interview.practice {
+                    PracticeResultsView(practice: practice, started: interview.status != .draft)
+                    ReportView(interview: interview)
+                    if interview.report == nil, !interview.turns.isEmpty { TranscriptCard(interview: interview) }
+                } else {
+                    ReportView(interview: interview)
+                    TextCard(title: "Vacancy", systemImage: "briefcase", text: interview.setup.vacancy)
+                    TextCard(title: "Resume", systemImage: "person.text.rectangle", text: interview.setup.resume)
+                }
             }
             .frame(maxWidth: 820)
             .padding(24)
@@ -291,11 +333,13 @@ private struct InterviewDetailView: View {
     private var statusAction: some View {
         switch interview.status {
         case .draft:
-            openButton("Start interview")
+            openButton(interview.mode == .practice ? "Start lesson" : "Start interview")
         case .inProgress:
-            openButton("Open interview")
+            openButton(interview.mode == .practice ? "Open lesson" : "Open interview")
         case .interrupted:
-            Label("This interview was interrupted. Feedback covers the recorded part.", systemImage: "exclamationmark.triangle")
+            Label(interview.mode == .practice
+                  ? "This lesson was interrupted. Results and feedback cover the recorded part."
+                  : "This interview was interrupted. Feedback covers the recorded part.", systemImage: "exclamationmark.triangle")
                 .font(.callout)
                 .foregroundStyle(.orange)
             reportAction
@@ -313,7 +357,7 @@ private struct InterviewDetailView: View {
             case .generating:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Analyzing your interview…").foregroundStyle(.secondary)
+                    Text(interview.mode == .practice ? "Reviewing your lesson…" : "Analyzing your interview…").foregroundStyle(.secondary)
                 }
             case .failed(let message):
                 HStack(spacing: 12) {

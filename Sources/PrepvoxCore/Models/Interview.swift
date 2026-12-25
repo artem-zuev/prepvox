@@ -93,9 +93,10 @@ public struct Interview: Codable, Identifiable, Sendable {
     public var turns: [Turn]
     public var report: FeedbackReport?
     public var course: CourseLink?
+    public var practice: Practice?
     public var display: SessionDisplay?
 
-    public init(id: UUID, createdAt: Date, setup: InterviewSetup, status: InterviewStatus, plan: InterviewPlan?, turns: [Turn], report: FeedbackReport?, course: CourseLink? = nil) {
+    public init(id: UUID, createdAt: Date, setup: InterviewSetup, status: InterviewStatus, plan: InterviewPlan?, turns: [Turn], report: FeedbackReport?, course: CourseLink? = nil, practice: Practice? = nil) {
         self.id = id
         self.createdAt = createdAt
         self.setup = setup
@@ -104,6 +105,7 @@ public struct Interview: Codable, Identifiable, Sendable {
         self.turns = turns
         self.report = report
         self.course = course
+        self.practice = practice
     }
 }
 
@@ -113,6 +115,6 @@ extension Interview {
     }
 
     public var isReviewable: Bool {
-        hasAnswers && (mode == .interview || status == .finished)
+        hasAnswers && (course == nil || status == .finished)
     }
 }

@@ -18,7 +18,7 @@ struct SessionView: View {
                 ProgressView()
             }
         }
-        .frame(minWidth: model?.interview?.plan?.cardBlocks.isEmpty == false ? 1260 : 880, minHeight: 560)
+        .frame(minWidth: hasCards ? 1260 : 880, minHeight: 560)
         .navigationTitle(displayTitle)
         .toolbar {
             if let model, model.phase == .running, let interview = model.interview {
@@ -41,11 +41,17 @@ struct SessionView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in model?.close() }
     }
 
+    private var hasCards: Bool {
+        guard let interview = model?.interview else { return false }
+        return interview.mode == .practice || interview.plan?.cardBlocks.isEmpty == false
+    }
+
     @ViewBuilder
     private func content(for model: SessionModel) -> some View {
         switch model.phase {
         case .preparing:
-            ProgressView(model.mode.choose(interview: "Preparing your interview…", placement: "Preparing your level check…", lesson: "Preparing your lesson…"))
+            ProgressView(model.mode.choose(interview: "Preparing your interview…", placement: "Preparing your level check…", lesson: "Preparing your lesson…",
+                                           practice: "Preparing questions and cards for your lesson… This usually takes one to three minutes."))
         case .missing:
             Text("Interview not found").foregroundStyle(.secondary)
         case .failed(let message):
@@ -91,8 +97,17 @@ struct SessionView: View {
         if let session = appState.interviews.first(where: { $0.id == interviewId }), appState.resultsReady(for: session) {
             VStack(spacing: 10) {
                 Text(mode == .interview ? "Your feedback is ready" : "Your results are ready").foregroundStyle(.secondary)
+                if mode == .practice, appState.reportStatus[interviewId] == .generating {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("The report follows in a minute or two.").foregroundStyle(.secondary)
+                    }
+                }
                 Button {
-                    if let courseId = session.course?.courseId {
+                    if mode == .practice {
+                        appState.sidebar = .practice
+                        appState.selectedPracticeID = interviewId
+                    } else if let courseId = session.course?.courseId {
                         appState.sidebar = .courses
                         appState.selectedCourseID = courseId
                     } else {
@@ -102,7 +117,7 @@ struct SessionView: View {
                     openWindow(id: "main")
                     dismissWindow()
                 } label: {
-                    Label(mode == .interview ? "Show report" : "Show course", systemImage: "doc.text.magnifyingglass")
+                    Label(mode.choose(interview: "Show report", placement: "Show course", lesson: "Show course", practice: "Show results"), systemImage: "doc.text.magnifyingglass")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

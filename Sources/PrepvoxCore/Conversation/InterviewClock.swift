@@ -13,11 +13,11 @@ struct TimeNote: Equatable, Sendable {
 }
 
 public struct InterviewClock: Sendable {
-    private let plan: InterviewPlan
+    private let plan: InterviewPlan?
     private let duration: TimeInterval
     private let mode: SessionMode
 
-    public init(plan: InterviewPlan, durationMinutes: Int, mode: SessionMode = .interview) {
+    public init(plan: InterviewPlan?, durationMinutes: Int, mode: SessionMode = .interview) {
         self.plan = plan
         self.duration = TimeInterval(durationMinutes * 60)
         self.mode = mode
@@ -26,7 +26,7 @@ public struct InterviewClock: Sendable {
     func note(elapsed: TimeInterval) -> TimeNote {
         let phase = phase(at: elapsed)
         var text = "Elapsed \(Self.format(elapsed)) of \(Self.format(duration))."
-        if let index = plan.blockIndex(at: elapsed) {
+        if let plan, let index = plan.blockIndex(at: elapsed) {
             text += " Current plan block: \(plan.blocks[index].title)."
         }
         switch phase {
@@ -44,6 +44,7 @@ public struct InterviewClock: Sendable {
         case .interview: " Move to your closing question."
         case .placement: " Ask one last question."
         case .lesson: " Start wrapping up: briefly recap what the student practiced today."
+        case .practice: ""
         }
     }
 
@@ -52,6 +53,7 @@ public struct InterviewClock: Sendable {
         case .interview: " Time is up: thank the candidate and close the interview in one or two sentences."
         case .placement: " Time is up: thank the student, say that the results will be ready in a minute, and close in one or two sentences."
         case .lesson: " Time is up: thank the student and close the lesson in one or two sentences."
+        case .practice: ""
         }
     }
 

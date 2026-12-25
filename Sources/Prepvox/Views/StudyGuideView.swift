@@ -9,6 +9,7 @@ struct StudyGuideActions: View {
     @Environment(AppState.self) private var appState
     @Environment(\.openWindow) private var openWindow
     @State private var confirmingRewrite = false
+    @State private var choosingPractice = false
 
     var body: some View {
         let exists = appState.hasStudyGuide(interviewId)
@@ -19,6 +20,11 @@ struct StudyGuideActions: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
+            Button { choosingPractice = true } label: {
+                Label("Practice weak topics", systemImage: "questionmark.bubble")
+            }
+            .disabled(!exists || appState.isWritingStudyGuide(interviewId))
+            .help(exists ? "Answer questions on the topics of the study guide by voice" : "Available once the study guide is written")
             switch appState.studyGuideStatus[interviewId] {
             case .writing(let words):
                 ProgressView().controlSize(.small)
@@ -50,6 +56,11 @@ struct StudyGuideActions: View {
             case 0: Text("The new study guide replaces the current one once it is written. Until then the current one stays open to read.")
             case let count?: Text("The new study guide replaces the current one once it is written. Explanations that will be deleted with the current one: \(count). To keep them, export the current study guide first.")
             case nil: Text("The new study guide replaces the current one once it is written. The explanations in the current one could not be read and will be deleted with it.")
+            }
+        }
+        .sheet(isPresented: $choosingPractice) {
+            if let interview = appState.interviews.first(where: { $0.id == interviewId }) {
+                NewPracticeView(settings: appState.settings, interview: interview)
             }
         }
         .onAppear { try? appState.loadExplanations(for: interviewId) }

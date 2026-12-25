@@ -60,25 +60,33 @@ public struct FeedbackReport: Codable, Equatable, Sendable {
     public var items: [FeedbackItem]
     public var focusAreas: [String]
     public var answers: [AnswerReview]?
+    public var tutorMistakes: [String]?
 
-    init(summary: String, strengths: [String], items: [FeedbackItem], focusAreas: [String], answers: [AnswerReview]? = nil) {
+    init(summary: String, strengths: [String], items: [FeedbackItem], focusAreas: [String], answers: [AnswerReview]? = nil, tutorMistakes: [String]? = nil) {
         self.summary = summary
         self.strengths = strengths
         self.items = items
         self.focusAreas = focusAreas
         self.answers = answers
+        self.tutorMistakes = tutorMistakes
     }
 
     enum CodingKeys: String, CodingKey {
         case summary, strengths, items
         case focusAreas = "focus_areas"
         case answers
+        case tutorMistakes = "tutor_mistakes"
     }
 }
 
 extension FeedbackReport {
-    static let jsonSchema = schema(categories: ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"], reviewsAnswers: true)
-    static let nativeLanguageSchema = schema(categories: ["wording", "technical", "fluency"], reviewsAnswers: true)
+    private static let allCategories: JSONValue = ["grammar", "wording", "vocabulary", "technical", "fluency", "possible_pronunciation"]
+    private static let nativeLanguageCategories: JSONValue = ["wording", "technical", "fluency"]
+
+    static let jsonSchema = schema(categories: allCategories, reviewsAnswers: true)
+    static let nativeLanguageSchema = schema(categories: nativeLanguageCategories, reviewsAnswers: true)
+    static let practiceSchema = schema(categories: allCategories, reviewsAnswers: true, reviewsTutor: true)
+    static let nativeLanguagePracticeSchema = schema(categories: nativeLanguageCategories, reviewsAnswers: true, reviewsTutor: true)
     static let lessonSchema = schema(categories: ["grammar", "wording", "vocabulary", "fluency", "possible_pronunciation"], reviewsAnswers: false)
 
     private static let answersSchema: JSONValue = [
@@ -97,7 +105,7 @@ extension FeedbackReport {
         ],
     ]
 
-    private static func schema(categories: JSONValue, reviewsAnswers: Bool) -> JSONValue {
+    private static func schema(categories: JSONValue, reviewsAnswers: Bool, reviewsTutor: Bool = false) -> JSONValue {
         var properties: [String: JSONValue] = [
             "summary": ["type": "string"],
             "strengths": ["type": "array", "items": ["type": "string"]],
@@ -123,6 +131,10 @@ extension FeedbackReport {
         if reviewsAnswers {
             properties["answers"] = answersSchema
             required.append("answers")
+        }
+        if reviewsTutor {
+            properties["tutor_mistakes"] = ["type": "array", "items": ["type": "string"]]
+            required.append("tutor_mistakes")
         }
         return ["type": "object", "properties": .object(properties), "required": .array(required), "additionalProperties": false]
     }

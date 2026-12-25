@@ -74,18 +74,28 @@ extension AppState {
         return session
     }
 
-    func makePlan(for session: Interview, client: any LLMClient) async throws -> InterviewPlan {
+    func makePlan(for session: Interview, client: any LLMClient) async throws -> SessionPlan {
+        if let practice = session.practice {
+            return .practice(try await makePracticePlan(for: session, practice: practice, client: client))
+        }
         guard let link = session.course else {
-            return try await PlanGenerator(client: client).makePlan(setup: session.setup, settings: settings)
+            return .conversation(try await PlanGenerator(client: client).makePlan(setup: session.setup, settings: settings))
         }
         guard let course = course(of: session) else { throw CocoaError(.fileReadNoSuchFile) }
         let generator = CourseGenerator(client: client, model: settings.backgroundModel)
-        return link.lesson == 0
+        return .conversation(link.lesson == 0
             ? try await generator.placementPlan(course: course)
-            : try await generator.lessonPlan(course: course, lesson: link.lesson)
+            : try await generator.lessonPlan(course: course, lesson: link.lesson))
     }
 
-    func systemPrompt(for session: Interview, plan: InterviewPlan) -> String {
+    func systemPrompt(for session: Interview, plan: SessionPlan) -> String {
+        switch plan {
+        case .conversation(let plan): systemPrompt(for: session, plan: plan)
+        case .practice(let plan): Prompts.practiceSystem(setup: session.setup, plan: plan)
+        }
+    }
+
+    private func systemPrompt(for session: Interview, plan: InterviewPlan) -> String {
         guard let link = session.course, let course = course(of: session) else {
             return Prompts.interviewSystem(basePrompt: settings.interviewerPrompt, setup: session.setup, plan: plan)
         }
@@ -95,6 +105,7 @@ extension AppState {
     }
 
     func resultsReady(for session: Interview) -> Bool {
+        if session.mode == .practice { return session.hasAnswers }
         guard session.mode == .placement else { return session.report != nil }
         guard let stage = course(of: session)?.stage else { return false }
         return stage != .placement && stage != .planning
