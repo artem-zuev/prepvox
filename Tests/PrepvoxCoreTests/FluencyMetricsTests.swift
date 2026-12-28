@@ -39,10 +39,15 @@ private func word(_ text: String, _ start: Double, _ end: Double, _ confidence: 
         #expect(metrics.fillerCount == ["ну": 1, "как бы": 1, "типа": 1, "в общем": 1, "это самое": 1, "короче": 1, "эм": 1])
     }
 
-    @Test func otherLanguagesKeepTheEnglishList() {
-        let text = "Um, I mean, ну, типа"
-        #expect(FluencyMetrics.compute(turns: [turn(1, text: text)], language: "de-DE").fillerCount == ["um": 1, "i mean": 1])
-        #expect(FluencyMetrics.compute(turns: [turn(1, text: text)], language: "ru").fillerCount == ["ну": 1, "типа": 1])
+    @Test(arguments: [
+        ("de-DE", "Ähm, er hat quasi alles getan, um den Fehler zu finden", ["ähm": 1, "quasi": 1]),
+        ("fr-FR", "Euh, en fait, on a migré vers Kafka, ben, en deux mois", ["euh": 1, "en fait": 1, "ben": 1]),
+        ("es-ES", "Eh, o sea, migramos a Kafka en dos meses", ["eh": 1, "o sea": 1]),
+        ("it-IT", "Ehm, cioè, siamo passati a Kafka in due mesi", ["ehm": 1, "cioè": 1]),
+        ("pt-BR", "Hum, quer dizer, migramos para o Kafka, né", ["hum": 1, "quer dizer": 1, "né": 1]),
+        ("ru", "Um, I mean, ну, типа", ["ну": 1, "типа": 1]),
+    ]) func fillersFollowTheInterviewLanguage(language: String, text: String, expected: [String: Int]) {
+        #expect(FluencyMetrics.compute(turns: [turn(1, text: text)], language: language).fillerCount == expected)
     }
 
     @Test func lowConfidenceWordsUnique() {

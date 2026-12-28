@@ -12,6 +12,26 @@ public struct FluencyMetrics: Equatable, Sendable {
         single: ["um", "uh", "er", "erm", "ah", "basically", "actually", "like"],
         phrases: ["you know", "sort of", "kind of", "i mean"]
     )
+    private static let germanFillers = Fillers(
+        single: ["äh", "ähm", "öh", "öhm", "hm", "quasi", "sozusagen"],
+        phrases: []
+    )
+    private static let frenchFillers = Fillers(
+        single: ["euh", "heu", "bah", "ben", "hein"],
+        phrases: ["en fait", "du coup"]
+    )
+    private static let spanishFillers = Fillers(
+        single: ["eh", "em", "ehm"],
+        phrases: ["o sea"]
+    )
+    private static let italianFillers = Fillers(
+        single: ["eh", "ehm", "cioè", "insomma", "praticamente"],
+        phrases: []
+    )
+    private static let portugueseFillers = Fillers(
+        single: ["ahn", "hã", "hum", "né"],
+        phrases: ["quer dizer", "sei lá", "tipo assim"]
+    )
     private static let russianFillers = Fillers(
         single: ["э", "эм", "мм", "ну", "типа", "короче"],
         phrases: ["как бы", "так сказать", "в общем", "это самое"]
@@ -56,7 +76,15 @@ public struct FluencyMetrics: Equatable, Sendable {
     }
 
     private static func fillers(for language: String) -> Fillers {
-        Locale(identifier: language).language.languageCode == .russian ? russianFillers : englishFillers
+        switch Locale(identifier: language).language.languageCode {
+        case .german: germanFillers
+        case .french: frenchFillers
+        case .spanish: spanishFillers
+        case .italian: italianFillers
+        case .portuguese: portugueseFillers
+        case .russian: russianFillers
+        default: englishFillers
+        }
     }
 
     private static func countFillers(in texts: [String], fillers: Fillers) -> [String: Int] {
