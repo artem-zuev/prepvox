@@ -54,9 +54,9 @@ body:
   - type: input
     id: environment
     attributes:
-      label: macOS version, Mac model and commit
-      description: The output of `git rev-parse --short HEAD` in your copy of the repository
-      placeholder: macOS 26.2, MacBook Air M3, 1a2b3c4
+      label: macOS version, Mac model, and Prepvox version or commit
+      description: The version is in Prepvox → About Prepvox. If you built the app yourself, add the output of `git rev-parse --short HEAD`.
+      placeholder: macOS 26.2, MacBook Air M3, 0.1.0
     validations:
       required: true
   - type: input

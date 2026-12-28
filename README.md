@@ -10,11 +10,11 @@ You can then practice those topics out loud: a tutor asks questions, corrects a 
 
 If you want to learn the language itself, Prepvox can also run a spoken language course with a teacher who remembers what you find difficult.
 
-![A live interview with the transcript in two languages](.github/images/live-session.png)
+![A live interview with the transcript in two languages](site/images/live-session.webp)
 
 | Your interviews | A feedback report |
 | --- | --- |
-| ![The list of interviews](.github/images/interviews.png) | ![The report after an interview](.github/images/report.png) |
+| ![The list of interviews](site/images/interviews.webp) | ![The report after an interview](site/images/report.webp) |
 
 The people and companies in these screenshots are made up.
 
@@ -30,7 +30,9 @@ The people and companies in these screenshots are made up.
 - A study guide on your weak topics. **Study weak topics** in the report's focus areas asks the model for plans, feedback and lessons to write a Markdown document: for each topic, what you said, what was missing, how it works from the fundamentals, a worked example, trade-offs, an answer to give and self-check questions, with a short part on delivery at the end. It opens in its own window, and **Export Markdown…** saves a copy.
 - Explanations inside the study guide. Select any text in it and press the button next to the selection or ⌘E, then ask your own question or choose **More detail** or **Another example**. The same model answers in a block right after that paragraph, list, table or code, with your question and the time. You can also ask about an explanation, delete it, and export the guide with all of them. **Write again…** replaces the guide and deletes its explanations.
 
-### Practice lessons
+### Practice lessons (experimental)
+
+Practice lessons are new and not yet verified end to end in a live session. Reports of what works and what doesn't are welcome in the issues.
 
 - A voice lesson on technical topics. The tutor asks a question, judges your answer and says at once what was wrong and what is true. A card with the explanation, code or a table appears on the screen at the same moment. One check question follows, and then the lesson moves on.
 - Two ways to start one: **Practice weak topics** next to a study guide, where you choose its topics, or **New practice…** in the **Practice** section, where you type your own topics, such as "Java concurrency basics".
@@ -62,6 +64,15 @@ The people and companies in these screenshots are made up.
 - Optional: an [ElevenLabs API key](https://elevenlabs.io) for more natural voices and more accurate recognition of accented speech. Interviews and practice lessons in Russian need it.
 - Headphones are recommended, so the interviewer's voice doesn't reach your microphone.
 
+## Install
+
+1. Download [Prepvox.zip](https://github.com/artem-zuev/prepvox/releases/latest/download/Prepvox.zip), unzip it and move **Prepvox** to **Applications**.
+2. Open Prepvox. macOS blocks it, because the app is not notarized by Apple. Close the warning.
+3. Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway**. The button is there for about an hour after you tried to open the app.
+4. Confirm with your password. After that Prepvox opens like any other app.
+
+If you would rather not make this exception, build the app yourself: a copy you built opens without a warning.
+
 ## Build from source
 
 You need Xcode 26 or the Command Line Tools for Xcode 26.
@@ -75,9 +86,7 @@ open build/Prepvox.app
 
 `scripts/bundle.sh` builds a release binary and puts it in `build/Prepvox.app` with an ad-hoc signature.
 
-There are no ready-made downloads yet. The app is not notarized, but a copy you built yourself opens without a warning.
-
-The ad-hoc signature changes with every build, so after a rebuild macOS may ask again for access to the microphone and to the API keys in the Keychain.
+The ad-hoc signature changes with every build, so after a rebuild or an update macOS may ask again for access to the microphone and to the API keys in the Keychain.
 
 ## Getting started
 
