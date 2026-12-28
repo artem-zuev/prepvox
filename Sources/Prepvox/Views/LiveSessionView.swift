@@ -30,7 +30,7 @@ struct LiveSessionView: View {
             .padding(20)
             Divider()
             TranscriptView(model: model, controller: controller)
-                .frame(width: 300)
+                .frame(width: 330)
         }
         .alert(model.mode.choose(interview: "End the interview?", placement: "End the level check?", lesson: "End the lesson?"), isPresented: $confirmingEnd) {
             Button("End", role: .destructive) { model.end() }
